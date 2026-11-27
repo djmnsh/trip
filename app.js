@@ -245,7 +245,7 @@ function stayCard(s, i) {
   ${saved.length ? `<div class="row" style="flex-wrap:wrap;gap:6px">${saved.map((p) => `<span class="chip">${ic("star", "ic")}${esc(p.name)}</span>`).join("")}</div>` : ""}
   <div class="row">${s.fileId ? `<button class="btn ghost sm" data-act="file:${esc(s.fileId)}">${ic("file")} האישור</button>` : ""}<span class="grow"></span><button class="btn sm" data-act="sugg:${esc(s.id)}">${ic("spark")} הצע אטרקציות</button></div>
   ${sg ? `<div class="sugg">${sg === "loading" ? `<div class="ai"><span class="spin"></span>מחפש מקומות מוכרים ליד ${esc(s.area || s.name)}…</div><div class="skel"></div><div class="skel"></div>` : sg.error ? `<div class="ai">${esc(sg.error)}</div>` :
-    sg.map((a, j) => `<div class="s" style="animation-delay:${j * .06}s"><div class="badge" style="background:${CAT[a.cat]?.c || "#B8901C"};width:36px;height:36px;border-radius:12px">${ic(CAT[a.cat]?.i || "star")}</div><div class="col grow"><b>${esc(a.name)}</b><span class="small muted">${esc(a.desc)}${a.km ? ` · ${esc(a.km)} ק״מ` : ""}</span></div>${S.places.some((p) => p.stayId === s.id && p.name === a.name) ? `<span class="chip">נוסף</span>` : `<button class="x" data-act="sugg-add:${esc(s.id)}:${j}" aria-label="הוספה למקומות">${ic("plus")}</button>`}</div>`).join("")}</div>` : ""}
+    `<button class="link" style="align-self:flex-start" data-act="sugg-new:${esc(s.id)}">הצעות חדשות</button>` + sg.map((a, j) => `<div class="s" style="animation-delay:${j * .06}s"><div class="badge" style="background:${CAT[a.cat]?.c || "#B8901C"};width:36px;height:36px;border-radius:12px">${ic(CAT[a.cat]?.i || "star")}</div><div class="col grow"><b>${esc(a.name)}</b><span class="small muted">${esc(a.desc)}${a.km ? ` · ${esc(a.km)} ק״מ` : ""}</span></div>${S.places.some((p) => p.stayId === s.id && p.name === a.name) ? `<span class="chip">נוסף</span>` : `<button class="x" data-act="sugg-add:${esc(s.id)}:${j}" aria-label="הוספה למקומות">${ic("plus")}</button>`}</div>`).join("")}</div>` : ""}
   </div></div>`;
 }
 
@@ -336,16 +336,22 @@ function sheetSettings() {
 
 // ----- AI -----
 async function fileToB64(file) { return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(",")[1]); r.onerror = rej; r.readAsDataURL(file); }); }
-async function askGemini(parts) {
+async function askGemini(parts, fast) {
+  // try the model that worked last time first; quick tasks prefer the lite model
+  let order = fast ? ["gemini-3.5-flash-lite", ...MODELS] : [...MODELS];
+  try { const ok = localStorage.getItem("trip-model" + (fast ? "-fast" : "")); if (ok) order = [ok, ...order]; } catch {}
+  order = [...new Set(order)];
   let lastErr;
   window.__aiErr = "";
-  for (const m of MODELS) {
+  for (const m of order) {
     try {
       const model = getGenerativeModel(ai, { model: m, generationConfig: { responseMimeType: "application/json", temperature: 0.2 } });
       const r = await model.generateContent(parts);
       const txt = r.response.text().trim().replace(/^```(json)?|```$/g, "");
-      return JSON.parse(txt);
-    } catch (e) { lastErr = e; console.error("Gemini", m, e); if (/quota|429|exhausted/i.test(String(e && e.message))) break; }
+      const out = JSON.parse(txt);
+      try { localStorage.setItem("trip-model" + (fast ? "-fast" : ""), m); } catch {}
+      return out;
+    } catch (e) { lastErr = e; console.error("Gemini", m, e); if (/quota|429|exhausted|app.?check|401/i.test(String(e && e.message))) break; }
   }
   window.__aiErr = String((lastErr && (lastErr.code || "") + " " + (lastErr.message || lastErr)) || "").slice(0, 300);
   throw lastErr;
@@ -374,7 +380,7 @@ function uploadSheet(kind) {
     $("#up", sh).onchange = async (e) => {
       const file = e.target.files[0]; if (!file) return;
       const st = $("#st", sh);
-      st.innerHTML = `<div class="ai"><span class="spin"></span>קורא את ${isF ? "הכרטיס" : "האישור"}… זה לוקח כמה שניות</div>`;
+      st.innerHTML = `<div class="ai"><span class="spin"></span>קורא את ${isF ? "הכרטיס" : "האישור"}… בדרך כלל 10–20 שניות</div>`;
       try {
         const b64 = await fileToB64(file);
         const prompt = isF ? FLIGHT_PROMPT : HOTEL_PROMPT;
@@ -405,14 +411,16 @@ const HOTEL_PROMPT = `You read hotel booking confirmations. Return ONLY JSON:
 {"name":"hotel name","area":"town or beach, in Hebrew","address":"","checkIn":"YYYY-MM-DD","checkOut":"YYYY-MM-DD","booking":"confirmation number","price":number or null,"cur":"ILS|USD|EUR|THB","paid":true/false,"breakfast":true/false,"room":"room type","guests":"","phone":"","notes":"cancellation policy and other short important notes, in Hebrew","lat":number,"lng":number}
 lat/lng: your best estimate of the hotel location. Use empty string when unknown.`;
 
-async function suggest(stayId) {
+async function suggest(stayId, fresh) {
   const s = S.stays.find((x) => x.id === stayId); if (!s) return;
+  if (!fresh && Array.isArray(s.sugg) && s.sugg.length) { S.sugg[stayId] = S.sugg[stayId] && S.sugg[stayId] !== "loading" ? null : s.sugg; render(); return; }
   S.sugg[stayId] = "loading"; render();
   try {
     const prompt = `Suggest the 7 best-known attractions and experiences near this hotel, for a family with a baby (under 1 year old). Hotel: "${s.name}", area: "${s.area || ""}", Thailand${s.lat ? `, coordinates ${s.lat},${s.lng}` : ""}. Prefer places within about 40 km.
 Return ONLY JSON: {"items":[{"name":"name in Hebrew (English name in parentheses)","desc":"one short Hebrew sentence on why go, and baby-friendliness","cat":"attractions|fun|food|shopping","km":number,"lat":number,"lng":number}]}`;
-    const out = await askGemini([prompt]);
+    const out = await askGemini([prompt], true);
     S.sugg[stayId] = (out.items || []).slice(0, 8);
+    updateDoc(T("stays/" + stayId), { sugg: S.sugg[stayId], suggAt: Date.now() }).catch(() => {});
   } catch (e) { console.error(e); S.sugg[stayId] = { error: "לא הצלחתי להביא הצעות כרגע. " + (window.__aiErr || "") }; }
   render();
 }
@@ -517,6 +525,7 @@ document.addEventListener("click", async (e) => {
     case "exp-del": sure("לחיצה נוספת למחיקה", () => deleteDoc(T("expenses/" + b))); break;
     case "file": openFile(b); break;
     case "sugg": suggest(b); break;
+    case "sugg-new": suggest(b, true); break;
     case "sugg-add": { const it = (S.sugg[b] || [])[+c]; if (it) { await addDoc(C("places"), { name: it.name, desc: it.desc || "", cat: it.cat || "attractions", lat: +it.lat || null, lng: +it.lng || null, stayId: b, createdAt: Date.now() }); toast("נוסף למקומות"); } break; }
     case "place-new": placeForm(); break;
     case "place-del": await deleteDoc(T("places/" + b)); toast("נמחק"); break;
