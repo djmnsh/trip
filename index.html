@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#F4B07A">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="הטיול שלנו">
+<meta name="robots" content="noindex,nofollow">
+<title>הטיול שלנו</title>
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.json">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800;900&display=swap">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+:root{
+  --bg:#FBF5EE;--card:#FFFFFF;--ink:#33201A;--muted:#7A5E4E;--faint:#B9A396;--line:#EFE3D8;
+  --pri:#B84A24;--pri2:#9C3B19;--soft:#F8E2D6;--dark:#33201A;--sun:#F7C548;
+  --sea1:#2D6E7E;--sea2:#6FA9B3;--land:#4A2A1A;--sky1:#F4B07A;--sky2:#FCE8D2;
+  --ok:#3C8D5A;--danger:#C62828;
+  --shadow:0 8px 24px rgb(74 42 26 / .07),0 1px 2px rgb(74 42 26 / .05);
+  --font:"Rubik",system-ui,-apple-system,sans-serif;color-scheme:light}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 var(--font);overflow-x:clip}
+body{padding-bottom:calc(110px + env(safe-area-inset-bottom,0px))}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;-webkit-appearance:none;border:0;background:none;padding:0}
+:focus-visible{outline:3px solid var(--pri);outline-offset:2px}
+.num{direction:ltr;unicode-bidi:isolate;display:inline-block;font-variant-numeric:tabular-nums}
+svg.ic{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
+
+/* hero */
+.hero{position:relative;height:calc(300px + env(safe-area-inset-top,0px));overflow:hidden;background:linear-gradient(var(--sky1),var(--sky2))}
+.hero svg.scene{position:absolute;left:0;right:0;bottom:0;width:100%;height:240px}
+.hero .t{position:absolute;top:calc(36px + env(safe-area-inset-top,0px));right:22px;left:22px;display:flex;flex-direction:column;gap:4px;animation:rise .7s cubic-bezier(.2,.8,.2,1) both}
+.hero .t small{font-weight:700;font-size:15px;color:#4A2A1A}
+.hero .t h1{margin:0;font-weight:900;font-size:clamp(40px,12vw,54px);line-height:.95;color:#3A1F14;text-wrap:balance;max-width:9ch}
+.hero .gear{position:absolute;top:calc(14px + env(safe-area-inset-top,0px));left:14px;width:44px;height:44px;border-radius:50%;background:rgb(255 255 255 / .7);display:grid;place-items:center;color:var(--ink);backdrop-filter:blur(6px)}
+.hero .live{position:absolute;top:calc(31px + env(safe-area-inset-top,0px));left:66px;width:9px;height:9px;border-radius:50%;background:var(--faint)}
+.hero .live.on{background:var(--ok);animation:pulse 2s infinite}
+.scene *{transform-box:fill-box}
+.w1{animation:wave 7s linear infinite}.w2{animation:wave 12s linear infinite reverse}
+.bob{animation:bob 3s ease-in-out infinite;transform-origin:center}
+.sunc{animation:sun 6s ease-in-out infinite;transform-origin:center}
+.fly{animation:fly 11s linear infinite}
+.drift{animation:drift 9s ease-in-out infinite}
+.sway{animation:sway 4s ease-in-out infinite;transform-origin:bottom center}
+@keyframes wave{to{transform:translateX(-50%)}}
+@keyframes bob{50%{transform:translateY(-5px) rotate(-3deg)}}
+@keyframes sun{50%{transform:translateY(-8px) scale(1.04)}}
+@keyframes fly{0%{transform:translate(120vw,20px)}100%{transform:translate(-40vw,-20px)}}
+@keyframes drift{50%{transform:translateX(-22px)}}
+@keyframes sway{50%{transform:rotate(4deg)}}
+@keyframes rise{from{opacity:0;transform:translateY(22px)}to{opacity:1;transform:none}}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgb(60 141 90 / .5)}70%{box-shadow:0 0 0 8px rgb(60 141 90 / 0)}100%{box-shadow:none}}
+@keyframes pop{0%{transform:scale(.6);opacity:0}60%{transform:scale(1.08)}100%{transform:none;opacity:1}}
+@keyframes shimmer{to{background-position:-200% 0}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* layout */
+.wrap{max-width:560px;margin:-18px auto 0;padding:0 16px;display:flex;flex-direction:column;gap:14px;position:relative}
+.card{background:var(--card);border-radius:24px;padding:18px;box-shadow:var(--shadow);animation:rise .6s cubic-bezier(.2,.8,.2,1) both}
+.wrap>*:nth-child(2){animation-delay:.07s}.wrap>*:nth-child(3){animation-delay:.14s}.wrap>*:nth-child(4){animation-delay:.21s}.wrap>*:nth-child(5){animation-delay:.28s}.wrap>*:nth-child(n+6){animation-delay:.35s}
+.card.dark{background:var(--dark);color:#fff}
+.sec{display:flex;justify-content:space-between;align-items:center;margin-top:10px;animation:rise .6s both}
+.sec h2{margin:0;font-size:22px;font-weight:800;display:flex;gap:8px;align-items:center}
+.sec h2 span{color:var(--pri)}
+.sec a,.link{color:var(--pri);font-weight:700;font-size:14px;text-decoration:underline;text-underline-offset:3px}
+.row{display:flex;gap:12px;align-items:center}
+.col{display:flex;flex-direction:column;gap:4px}
+.grow{flex:1}
+.muted{color:var(--muted)}.small{font-size:14px}.tiny{font-size:13px}
+.big{font-weight:900;font-size:clamp(36px,11vw,46px);line-height:1}
+.chip{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:5px 11px;font-weight:600;font-size:13px;background:var(--soft);color:var(--pri2)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 22px;border-radius:999px;background:var(--pri);color:#fff;font-weight:700;box-shadow:0 6px 18px rgb(184 74 36 / .3);transition:transform .15s}
+.btn:active{transform:scale(.96)}
+.btn.alt{background:var(--dark);box-shadow:none}
+.btn.light{background:#fff;color:var(--ink);box-shadow:none}
+.btn.ghost{background:var(--soft);color:var(--pri2);box-shadow:none}
+.btn.block{width:100%}
+.btn.sm{min-height:40px;padding:0 16px;font-size:14px}
+.empty{text-align:center;display:flex;flex-direction:column;align-items:center;gap:10px;padding:8px 6px}
+.empty h3{margin:0;color:var(--pri);font-size:20px;font-weight:800}
+.empty p{margin:0;color:var(--muted);font-size:15px;max-width:34ch}
+.ill{animation:bob 3.4s ease-in-out infinite}
+.tabs{display:flex;background:var(--card);border-radius:999px;padding:5px;box-shadow:var(--shadow)}
+.tabs button{flex:1;min-height:42px;border-radius:999px;font-weight:700;color:var(--muted);transition:background .25s,color .25s}
+.tabs button.on{background:var(--dark);color:#fff}
+.list{display:flex;flex-direction:column;gap:10px}
+.item{display:flex;gap:12px;align-items:center;background:var(--card);border-radius:20px;padding:14px;box-shadow:var(--shadow);text-align:start;width:100%;animation:rise .5s both}
+.badge{width:44px;height:44px;border-radius:14px;display:grid;place-items:center;flex:none;color:#fff}
+.bar{height:7px;border-radius:9px;background:var(--line);overflow:hidden}
+.bar i{display:block;height:100%;border-radius:9px;transition:width .9s cubic-bezier(.2,.8,.2,1)}
+.kv{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.kv div{background:var(--bg);border-radius:14px;padding:8px 10px}
+.kv b{display:block;font-size:15px}.kv small{color:var(--muted);font-size:12px}
+
+/* flight ticket */
+.ticket{background:var(--card);border-radius:24px;box-shadow:var(--shadow);overflow:hidden;animation:rise .5s both}
+.ticket .top{background:var(--dark);color:#fff;padding:14px 18px;display:flex;justify-content:space-between;align-items:center}
+.ticket .route{display:flex;align-items:center;gap:10px;padding:16px 18px 8px}
+.ticket .route b{font-size:30px;font-weight:900;direction:ltr}
+.ticket .route .line{flex:1;border-top:2px dashed var(--faint);position:relative}
+.ticket .route .line svg{position:absolute;left:50%;top:-12px;transform:translateX(-50%) scaleX(-1);color:var(--pri);background:var(--card);padding:0 4px;width:30px;height:22px}
+.ticket .body{padding:6px 18px 16px;display:flex;flex-direction:column;gap:10px}
+
+/* stays / route */
+.stop{position:relative;padding-inline-start:30px}
+.stop::before{content:"";position:absolute;right:9px;top:10px;bottom:-14px;border-right:2px dashed var(--faint)}
+.stop:last-child::before{display:none}
+.stop .dot{position:absolute;right:0;top:20px;width:20px;height:20px;border-radius:50%;background:var(--pri);border:4px solid var(--soft);animation:pop .5s both}
+.sugg{display:flex;flex-direction:column;gap:8px;margin-top:6px}
+.sugg .s{display:flex;gap:10px;align-items:flex-start;background:var(--bg);border-radius:16px;padding:10px 12px;animation:rise .45s both}
+.skel{height:56px;border-radius:16px;background:linear-gradient(90deg,var(--line) 0,#fff 50%,var(--line) 100%);background-size:200% 100%;animation:shimmer 1.2s linear infinite}
+
+/* nav */
+nav{position:fixed;bottom:calc(14px + env(safe-area-inset-bottom,0px));left:12px;right:12px;max-width:540px;margin:0 auto;height:70px;border-radius:35px;background:var(--dark);display:flex;justify-content:space-around;align-items:center;z-index:20;box-shadow:0 12px 30px rgb(51 32 26 / .35)}
+nav button{display:flex;flex-direction:column;align-items:center;gap:2px;color:rgb(255 255 255 / .7);font-size:11px;font-weight:600;width:52px;height:56px;justify-content:center;border-radius:28px;transition:background .3s,color .3s,transform .2s}
+nav button.on{background:var(--pri);color:#fff;transform:translateY(-6px);box-shadow:0 8px 18px rgb(184 74 36 / .5)}
+nav button:active{transform:scale(.92)}
+
+/* sheet */
+.scrim{position:fixed;inset:0;background:rgb(51 32 26 / .45);z-index:40;opacity:0;transition:opacity .3s}
+.scrim.on{opacity:1}
+.sheet{position:fixed;left:0;right:0;bottom:0;max-width:600px;margin:0 auto;max-height:92vh;overflow:auto;background:var(--bg);border-radius:28px 28px 0 0;z-index:41;padding:10px 18px calc(24px + env(safe-area-inset-bottom,0px));transform:translateY(100%);transition:transform .38s cubic-bezier(.2,.8,.2,1)}
+.sheet.on{transform:none}
+.sheet .grab{width:44px;height:5px;border-radius:5px;background:var(--faint);margin:2px auto 10px}
+.sheet h2{margin:0 0 12px;font-size:24px;font-weight:900;display:flex;justify-content:space-between;align-items:center}
+.sheet h2 span{color:var(--pri)}
+.x{width:40px;height:40px;border-radius:50%;background:var(--card);display:grid;place-items:center;box-shadow:var(--shadow)}
+form{display:flex;flex-direction:column;gap:12px}
+.f2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+label{display:flex;flex-direction:column;gap:5px;font-weight:700;font-size:14px}
+input,select,textarea{width:100%;min-height:48px;border:1.5px solid var(--line);background:#fff;border-radius:14px;padding:10px 12px;font-size:16px;font-weight:400}
+textarea{min-height:80px;resize:vertical}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--pri)}
+.seg{display:flex;background:var(--card);border-radius:14px;padding:4px;gap:4px;border:1.5px solid var(--line)}
+.seg button{flex:1;min-height:40px;border-radius:10px;font-weight:700;color:var(--muted)}
+.seg button.on{background:var(--dark);color:#fff}
+.cats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.cats button{background:var(--card);border-radius:16px;padding:10px 4px;display:flex;flex-direction:column;align-items:center;gap:6px;font-weight:600;font-size:13px;border:1.5px solid var(--line);transition:transform .15s}
+.cats button.on{background:var(--dark);color:#fff;border-color:var(--dark);transform:scale(1.04)}
+.cats .badge{width:34px;height:34px;border-radius:50%}
+.drop{border:2px dashed var(--sky1);background:#fff;border-radius:20px;padding:18px;text-align:center;display:flex;flex-direction:column;gap:8px;align-items:center}
+.ai{display:flex;gap:10px;align-items:center;background:var(--soft);color:var(--pri2);border-radius:16px;padding:12px 14px;font-weight:600}
+.spin{width:22px;height:22px;border-radius:50%;border:3px solid rgb(184 74 36 / .25);border-top-color:var(--pri);animation:spin .8s linear infinite;flex:none}
+@keyframes spin{to{transform:rotate(360deg)}}
+.danger{color:var(--danger);font-weight:700;min-height:44px}
+
+/* map */
+#map{height:calc(100vh - 140px);height:calc(100dvh - 140px);border-radius:0 0 28px 28px;z-index:1}
+.mapf{position:absolute;top:calc(12px + env(safe-area-inset-top,0px));right:12px;left:12px;z-index:5;display:flex;gap:8px;flex-wrap:wrap}
+.mapf button{background:var(--dark);color:#fff;border-radius:999px;min-height:40px;padding:0 14px;font-weight:700;font-size:14px;opacity:.55}
+.mapf button.on{opacity:1}
+.pin{width:30px;height:30px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);border:3px solid #fff;box-shadow:0 4px 10px rgb(0 0 0 / .3)}
+
+/* login */
+.login{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column}
+.login .hero{height:58vh}
+.login .box{padding:24px;display:flex;flex-direction:column;gap:14px;align-items:center;text-align:center;max-width:420px;margin:0 auto}
+.gbtn{background:#fff;color:#1f1f1f;box-shadow:var(--shadow);min-height:54px;font-size:17px}
+.toast{position:fixed;bottom:calc(100px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);background:var(--dark);color:#fff;padding:11px 18px;border-radius:999px;font-weight:600;z-index:60;animation:pop .35s both;max-width:90vw;text-align:center}
+.confetti{position:fixed;inset:0;pointer-events:none;z-index:70}
+.confetti i{position:absolute;top:-10px;width:9px;height:14px;border-radius:2px;animation:fall 1.4s ease-in forwards}
+@keyframes fall{to{transform:translateY(105vh) rotate(540deg);opacity:.6}}
+.leaflet-popup-content{font-family:var(--font);direction:rtl;text-align:right}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<div id="scrim" class="scrim" hidden></div>
+<div id="sheet" class="sheet" hidden role="dialog" aria-modal="true"></div>
+<div id="toast" class="toast" hidden></div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>
