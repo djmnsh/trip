@@ -15,7 +15,7 @@ const firebaseConfig = {
   appId: "1:230680977281:web:8332220909c652b58e9280"
 };
 const ALLOWED = ["menash1244@gmail.com", "gal.ayalon2@gmail.com"];
-const MODELS = ["gemini-3-flash", "gemini-3.7-flash", "gemini-2.5-flash"];
+const MODELS = ["gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite"];
 const MAX_FILE = 700 * 1024; // files up to this size are kept in Firestore (free)
 
 const app = initializeApp(firebaseConfig);
@@ -338,16 +338,19 @@ function sheetSettings() {
 async function fileToB64(file) { return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(",")[1]); r.onerror = rej; r.readAsDataURL(file); }); }
 async function askGemini(parts) {
   let lastErr;
+  window.__aiErr = "";
   for (const m of MODELS) {
     try {
       const model = getGenerativeModel(ai, { model: m, generationConfig: { responseMimeType: "application/json", temperature: 0.2 } });
       const r = await model.generateContent(parts);
       const txt = r.response.text().trim().replace(/^```(json)?|```$/g, "");
       return JSON.parse(txt);
-    } catch (e) { lastErr = e; if (!/not.?found|404|unsupported|not supported/i.test(String(e && e.message))) break; }
+    } catch (e) { lastErr = e; console.error("Gemini", m, e); if (/quota|429|exhausted/i.test(String(e && e.message))) break; }
   }
+  window.__aiErr = String((lastErr && (lastErr.code || "") + " " + (lastErr.message || lastErr)) || "").slice(0, 300);
   throw lastErr;
 }
+const errLine = () => window.__aiErr ? `<div class="tiny muted" style="direction:ltr;text-align:left;overflow-wrap:anywhere;margin-top:6px">${esc(window.__aiErr)}</div>` : "";
 async function saveFile(file, b64) {
   if (file.size > MAX_FILE) return null;
   const ref = await addDoc(C("files"), { name: file.name, mime: file.type || "application/octet-stream", data: b64, createdAt: Date.now() });
@@ -389,7 +392,7 @@ function uploadSheet(kind) {
         }
       } catch (err) {
         console.error(err);
-        st.innerHTML = `<div class="ai">לא הצלחתי לקרוא את הקובץ. אפשר לנסות קובץ אחר או למלא ידנית.</div>`;
+        st.innerHTML = `<div class="ai" style="flex-direction:column;align-items:stretch">לא הצלחתי לקרוא את הקובץ. אפשר לנסות קובץ אחר או למלא ידנית.${errLine()}</div>`;
       }
     };
   });
@@ -410,7 +413,7 @@ async function suggest(stayId) {
 Return ONLY JSON: {"items":[{"name":"name in Hebrew (English name in parentheses)","desc":"one short Hebrew sentence on why go, and baby-friendliness","cat":"attractions|fun|food|shopping","km":number,"lat":number,"lng":number}]}`;
     const out = await askGemini([prompt]);
     S.sugg[stayId] = (out.items || []).slice(0, 8);
-  } catch (e) { console.error(e); S.sugg[stayId] = { error: "לא הצלחתי להביא הצעות כרגע. נסו שוב בעוד רגע." }; }
+  } catch (e) { console.error(e); S.sugg[stayId] = { error: "לא הצלחתי להביא הצעות כרגע. " + (window.__aiErr || "") }; }
   render();
 }
 
