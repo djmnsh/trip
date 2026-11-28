@@ -110,7 +110,7 @@ const ils = (n) => `<span class="num">₪${Math.round(n).toLocaleString("en-US")
 function allCosts() {
   const rows = S.expenses.map((e) => ({ cat: e.cat || "other", ils: toILS(e.amount, e.cur), paid: e.paid !== false }));
   S.flights.forEach((f) => { if (+f.price) rows.push({ cat: "flights", ils: toILS(f.price, f.cur), paid: true }); });
-  S.stays.forEach((s) => { if (+s.price) rows.push({ cat: "hotels", ils: toILS(s.price, s.cur), paid: s.paid !== false }); });
+  S.stays.forEach((s) => { if (+s.price) rows.push({ cat: "hotels", ils: toILS(s.price, s.cur), paid: s.paid === true }); });
   return rows;
 }
 
