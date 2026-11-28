@@ -53,7 +53,7 @@ const P = {
   wallet: "M3 7a2 2 0 0 1 2-2h14v14H5a2 2 0 0 1-2-2zM3 10h18M16 15h2", map: "M9 4 3 6v14l6-2 6 2 6-2V4l-6 2zM9 4v14M15 6v14",
   pin: "M12 21s-7-6.2-7-12a7 7 0 0 1 14 0c0 5.8-7 12-7 12zM12 11.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z",
   gear: "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z",
-  plus: "M12 5v14M5 12h14", x: "M18 6 6 18M6 6l12 12", upload: "M12 16V4M7 9l5-5 5 5M4 20h16",
+  plus: "M12 5v14M5 12h14", phone: "M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.5c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z", x: "M18 6 6 18M6 6l12 12", upload: "M12 16V4M7 9l5-5 5 5M4 20h16",
   bed: "M3 18V8M3 14h18v4M21 14v-2a3 3 0 0 0-3-3h-7v5M7 11.5a1.5 1.5 0 1 0 0-.01",
   food: "M7 3v8M5 3v4a2 2 0 0 0 4 0V3M7 11v10M17 3c-2 0-3 2-3 5s1 4 3 4v9",
   car: "M5 17h14M6 17v2M18 17v2M4 17v-5l2-5h12l2 5v5M4 12h16M8 14.5h.01M16 14.5h.01",
@@ -94,7 +94,7 @@ const illCoco = `<svg class="ill" width="80" height="80" viewBox="0 0 80 80" ari
 const illPin = `<svg class="ill" width="70" height="80" viewBox="0 0 70 80" aria-hidden="true"><ellipse cx="35" cy="72" rx="16" ry="5" fill="#E3D2C4"/><path d="M35 70 C22 52 12 42 12 28 a23 23 0 0 1 46 0 c0 14 -10 24 -23 42z" fill="#B84A24"/><circle cx="35" cy="28" r="9" fill="#F7C548"/></svg>`;
 
 // ---------- state ----------
-const S = { user: null, trip: null, flights: [], stays: [], expenses: [], places: [], links: [], tab: "home", placeTab: "stays", mapF: { flights: true, stays: true, places: true }, live: false, unsubs: [], sugg: {} };
+const S = { user: null, trip: null, flights: [], stays: [], expenses: [], places: [], links: [], tab: "home", placeTab: "stays", routeTab: "stays", attrF: "all", openStay: {}, openAttr: {}, mapF: { flights: true, stays: true, places: true }, live: false, unsubs: [], sugg: {} };
 const TABS = [["home", "בית", "home"], ["route", "מסלול", "list"], ["flights", "טיסות", "plane"], ["budget", "תקציב", "wallet"], ["map", "מפה", "map"], ["places", "מקומות", "pin"]];
 try { const t = localStorage.getItem("trip-tab"); if (TABS.some((x) => x[0] === t)) S.tab = t; } catch {}
 
@@ -231,26 +231,52 @@ function vFlights() {
 }
 
 function vRoute() {
-  const t = S.trip || {};
+  const t = S.trip || {}, rt = S.routeTab;
   const nights = S.stays.reduce((a, s) => a + Math.max(0, daysBetween(s.checkIn, s.checkOut) || 0), 0);
-  return hero(nights ? `${S.stays.length} תחנות · ${nights} לילות` : "מתכננים את הדרך", "המסלול שלנו") + `<main class="wrap">
-  <div class="list">${S.stays.map((s, i) => stayCard(s, i)).join("")}</div>
-  ${t.back ? `<div class="card row"><div class="badge" style="background:var(--pri)">${ic("plane")}</div><div class="col"><b>טיסה הביתה</b><span class="muted small">${dDay(t.back)}, ${dNice(t.back)}</span></div></div>` : ""}
-  <button class="btn alt block" data-act="stay-manual">${ic("plus")} הוספת תחנה ידנית</button></main>`;
+  const attrs = S.places.filter((p) => p.stayId);
+  const small = rt === "stays" ? `${S.stays.length} מלונות · ${nights} לילות` : `${attrs.length} אטרקציות · ${S.stays.length} יעדים`;
+  const tabs = `<div class="tabs">${[["stays", "מלונות"], ["attr", "אטרקציות"]].map(([k, n]) => `<button class="${rt === k ? "on" : ""}" data-act="rtab:${k}">${n}</button>`).join("")}</div>`;
+  let body;
+  if (rt === "stays") {
+    body = `<div class="list">${S.stays.map((s) => hotelCard(s)).join("")}</div>
+    ${t.back ? `<div class="card row"><div class="badge" style="background:var(--pri)">${ic("plane")}</div><div class="col"><b>טיסה הביתה</b><span class="muted small">${dDay(t.back)}, ${dNice(t.back)}</span></div></div>` : ""}
+    <button class="btn alt block" data-act="stay-manual">${ic("plus")} הוספת מלון ידנית</button>`;
+  } else {
+    const f = S.attrF;
+    const chips = `<div class="row" style="gap:6px;overflow-x:auto;padding-bottom:2px">${[["all", "הכול"], ...S.stays.map((s) => [s.id, s.area || s.name])].map(([k, n]) => `<button class="chip" data-act="attrf:${esc(k)}" style="flex:none;min-height:38px;padding:0 14px;font-size:14px;${f === k ? "background:var(--pri);color:#fff" : "background:#fff;color:var(--muted)"}">${esc(n)}</button>`).join("")}</div>`;
+    const groups = S.stays.filter((s) => f === "all" || f === s.id).map((s) => ({ s, list: attrs.filter((p) => p.stayId === s.id) })).filter((g) => g.list.length);
+    body = chips + (groups.length ? groups.map((g) => `<div class="sec" style="margin-top:4px"><h2 style="font-size:19px">${esc(g.s.area || g.s.name)} <span class="tiny muted" style="font-weight:500;color:var(--muted)">· ${dShort(g.s.checkIn)}–${dShort(g.s.checkOut)}</span></h2></div><div class="list">${g.list.map((p) => attrRow(p)).join("")}</div>`).join("")
+      : `<div class="card empty">${illPin}<h3>עוד אין אטרקציות</h3><p>מבקשים מ-Claude הצעות, או מוסיפים ידנית.</p></div>`) +
+      `<button class="btn alt block" data-act="place-new">${ic("plus")} הוספת אטרקציה</button>`;
+  }
+  return hero(small, "המסלול שלנו") + `<main class="wrap">${tabs}${body}</main>`;
 }
-function stayCard(s, i) {
-  const n = daysBetween(s.checkIn, s.checkOut) || 0;
-  const sg = S.sugg[s.id] && Array.isArray(s.sugg) ? s.sugg : null;
-  const saved = S.places.filter((p) => p.stayId === s.id);
-  return `<div class="stop"><span class="dot" style="animation-delay:${i * .08}s"></span><div class="card col" style="gap:10px">
-  <div class="row"><div class="col grow"><span class="tiny muted">${dShort(s.checkIn)} – ${dShort(s.checkOut)} · ${n} לילות</span><b style="font-size:19px">${esc(s.area || s.name)}</b><span class="small muted">${esc(s.name)}${s.breakfast ? " · כולל ארוחת בוקר" : ""}</span></div>
-  <button class="x" data-act="stay-edit:${esc(s.id)}" aria-label="עריכה">${ic("edit")}</button></div>
-  ${s.address || s.booking ? `<div class="kv">${s.booking ? `<div><small>הזמנה</small><b class="num">${esc(s.booking)}</b></div>` : ""}${s.price ? `<div><small>מחיר</small><b>${ils(toILS(s.price, s.cur))}</b></div>` : ""}${s.phone ? `<div><small>טלפון</small><b class="num">${esc(s.phone)}</b></div>` : ""}</div>${s.address ? `<span class="small muted">${esc(s.address)}</span>` : ""}` : ""}
+const babyOk = (p) => p.baby != null ? !!p.baby : !/לא מומלץ|לא מתאים לתינוק|רק למבוגר/.test(p.desc || "");
+function attrRow(p) {
+  const c = CAT[p.cat] || CAT.attractions, open = S.openAttr[p.id], ok = babyOk(p);
+  return `<div class="item" style="flex-direction:column;align-items:stretch;gap:8px;padding:12px">
+  <div class="row" style="gap:10px"><button class="row grow" data-act="attro:${esc(p.id)}" style="gap:10px;text-align:start"><div class="badge" style="background:${c.c};width:40px;height:40px;border-radius:12px">${ic(c.i)}</div>
+  <div class="col grow" style="gap:3px"><b style="font-size:15px">${esc(p.name)}</b><div class="row" style="gap:6px;flex-wrap:wrap">${p.km != null ? `<span class="tiny muted">${esc(p.km)} ק״מ</span>` : ""}<span class="chip" style="font-size:11px;padding:2px 8px;${ok ? "background:#E3F2E8;color:#1E7A48" : "background:#EFEAE6;color:#6E5546"}">${ok ? "מתאים לתינוק" : "לא מתאים לתינוק"}</span></div></div></button>
+  <button class="x" data-act="want:${esc(p.id)}" aria-label="${p.want ? "ביטול סימון" : "רוצים ללכת"}" style="${p.want ? "background:var(--soft)" : ""}"><svg width="20" height="20" viewBox="0 0 24 24" fill="${p.want ? "#B84A24" : "none"}" stroke="${p.want ? "#B84A24" : "#B9A396"}" stroke-width="2" aria-hidden="true"><path d="M12 21s-7.5-4.6-9.5-9.4C1.2 8.4 3.4 5 6.8 5c2 0 3.4 1.1 4.2 2.4h2C13.8 6.1 15.2 5 17.2 5c3.4 0 5.6 3.4 4.3 6.6C19.5 16.4 12 21 12 21z"/></svg></button></div>
+  ${open ? `<span class="small muted">${esc(p.desc || "")}</span><div class="row" style="gap:8px;flex-wrap:wrap">${p.lat ? `<a class="btn ghost sm" href="https://www.google.com/maps/search/?api=1&query=${+p.lat},${+p.lng}" target="_blank" rel="noopener">${ic("map")} ניווט</a>` : ""}<span class="grow"></span><button class="btn ghost sm" data-act="place-del:${esc(p.id)}">${ic("trash")} מחיקה</button></div>` : ""}</div>`;
+}
+function hotelCard(s) {
+  const n = daysBetween(s.checkIn, s.checkOut) || 0, open = S.openStay[s.id];
+  const pay = s.paid === true ? ["שולם", "#E3F2E8", "#1E7A48"] : s.paid === false ? ["תשלום במלון", "#F1EAE3", "#6E5546"] : ["תשלום: לא ידוע", "#F1EAE3", "#6E5546"];
+  const warn = /⚠️/.test(s.notes || "");
+  const nav = s.lat ? `https://www.google.com/maps/search/?api=1&query=${+s.lat},${+s.lng}` : s.address ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(s.address)}` : "";
+  const tel = (s.phone || "").replace(/[^\d+]/g, "");
+  return `<div class="card col" style="gap:8px;padding:14px 16px">
+  <button class="row" data-act="stayo:${esc(s.id)}" style="gap:12px;text-align:start;width:100%">
+  <div class="badge" style="background:var(--pri);flex-direction:column;line-height:1;width:48px;height:48px"><b style="font-size:18px">${n}</b><span style="font-size:10px">לילות</span></div>
+  <div class="col grow" style="gap:1px"><span class="tiny muted">${dShort(s.checkIn)} – ${dShort(s.checkOut)}</span><b style="font-size:18px">${esc(s.area || s.name)}</b><span class="small muted">${esc(s.name)}</span></div>
+  <svg class="ic" viewBox="0 0 24 24" style="color:var(--muted);transition:transform .25s;transform:rotate(${open ? 180 : 0}deg)" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+  <div class="row" style="gap:6px;flex-wrap:wrap"><span class="chip" style="background:${pay[1]};color:${pay[2]}">${pay[0]}</span>${s.breakfast ? `<span class="chip">ארוחת בוקר</span>` : ""}${warn ? `<span class="chip" style="background:#FBE3D7;color:#C62828;font-weight:700">יש מה לבדוק</span>` : ""}</div>
+  ${open ? `<div class="col" style="gap:10px;border-top:1.5px dashed var(--line);padding-top:10px">
+  <div class="kv">${s.booking ? `<div><small>הזמנה</small><b class="num" style="font-size:13px">${esc(s.booking)}</b></div>` : ""}${s.price ? `<div><small>מחיר</small><b>${ils(toILS(s.price, s.cur))}</b></div>` : ""}${s.room ? `<div><small>חדר</small><b style="font-size:12px">${esc(s.room)}</b></div>` : ""}</div>
   ${s.notes ? `<div class="ai" style="font-weight:500;font-size:14px;white-space:pre-line">${esc(s.notes)}</div>` : ""}
-  ${saved.length ? `<div class="row" style="flex-wrap:wrap;gap:6px">${saved.map((p) => `<span class="chip">${ic("star", "ic")}${esc(p.name)}</span>`).join("")}</div>` : ""}
-  <div class="row" style="flex-wrap:wrap;gap:8px">${fileBtn(s, "האישור")}<span class="grow"></span>${Array.isArray(s.sugg) && s.sugg.length ? `<button class="btn sm" data-act="sugg:${esc(s.id)}">${ic("star")} ${sg ? "הסתרת" : ""} אטרקציות באזור</button>` : `<button class="btn sm" data-act="claude:sugg:${esc(s.id)}">${ic("spark")} הצעות מ-Claude</button>`}</div>
-  ${sg ? `<div class="sugg"><span class="tiny muted">הצעות של Claude. מה שמוסיפים ב-+ נכנס למקומות ולמפה.</span>` + sg.map((a, j) => `<div class="s" style="animation-delay:${j * .06}s"><div class="badge" style="background:${CAT[a.cat]?.c || "#B8901C"};width:36px;height:36px;border-radius:12px">${ic(CAT[a.cat]?.i || "star")}</div><div class="col grow"><b>${esc(a.name)}</b><span class="small muted">${esc(a.desc)}${a.km ? ` · ${esc(a.km)} ק״מ` : ""}</span></div>${S.places.some((p) => p.stayId === s.id && p.name === a.name) ? `<span class="chip">נוסף</span>` : `<button class="x" data-act="sugg-add:${esc(s.id)}:${j}" aria-label="הוספה למקומות">${ic("plus")}</button>`}</div>`).join("") + `<button class="link" style="align-self:flex-start" data-act="claude:sugg:${esc(s.id)}">לבקש מ-Claude הצעות נוספות</button></div>` : ""}
-  </div></div>`;
+  ${s.address ? `<span class="small muted">${esc(s.address)}</span>` : ""}
+  <div class="row" style="gap:8px;flex-wrap:wrap">${fileBtn(s, "האישור")}${tel ? `<a class="btn ghost sm" href="tel:${esc(tel)}">${ic("phone")} חיוג</a>` : ""}${nav ? `<a class="btn ghost sm" href="${nav}" target="_blank" rel="noopener">${ic("map")} ניווט</a>` : ""}<span class="grow"></span><button class="btn ghost sm" data-act="stay-edit:${esc(s.id)}">${ic("edit")} עריכה</button></div></div>` : ""}</div>`;
 }
 
 function vBudget() {
@@ -539,6 +565,11 @@ document.addEventListener("click", async (e) => {
     case "link-new": linkForm(); break;
     case "link-del": await deleteDoc(T("links/" + b)); toast("נמחק"); break;
     case "ptab": S.placeTab = b; render(); break;
+    case "rtab": S.routeTab = b; window.scrollTo(0, 0); render(); break;
+    case "attrf": S.attrF = b; render(); break;
+    case "stayo": S.openStay[b] = !S.openStay[b]; render(); break;
+    case "attro": S.openAttr[b] = !S.openAttr[b]; render(); break;
+    case "want": { const pl = S.places.find((x) => x.id === b); if (pl) await updateDoc(T("places/" + b), { want: !pl.want }); break; }
     case "mapf": S.mapF[b] = !S.mapF[b]; render(); break;
   }
 });
