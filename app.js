@@ -150,9 +150,17 @@ onAuthStateChanged(auth, async (u) => {
   const email = (u.email || "").toLowerCase();
   if (!ALLOWED.includes(email)) { await signOut(auth); renderLogin(`החשבון ${email} לא מורשה לאפליקציה הזו.`); return; }
   S.user = u; render();
-  try { await seedIfEmpty(); } catch (e) { toast("אין חיבור לנתונים. בדקו את כללי האבטחה."); }
+  try { await seedIfEmpty(); await takeHashKey(); } catch (e) { toast("אין חיבור לנתונים. בדקו את כללי האבטחה."); }
   subscribe();
 });
+let hashKey = (() => { const m = location.hash.match(/key=([A-Za-z0-9_-]{43})/); return m ? m[1] : null; })();
+async function takeHashKey() {
+  if (!hashKey) return;
+  const k = hashKey; hashKey = null;
+  try { history.replaceState(null, "", location.pathname + location.search); } catch {}
+  await setDoc(T(), { syncKey: k }, { merge: true });
+  toast("מפתח הסנכרון נשמר"); lastSync = 0; setTimeout(() => syncFromClaude(true), 800);
+}
 function subscribe() {
   S.unsubs.push(onSnapshot(T(), (s) => { S.trip = s.data() || {}; S.live = !s.metadata.fromCache; render(); if (!s.metadata.fromCache) syncFromClaude(); }, () => { S.live = false; render(); }));
   const sub = (name, key, sort) => S.unsubs.push(onSnapshot(C(name), (s) => { S[key] = s.docs.map((d) => ({ id: d.id, ...d.data() })).sort(sort); render(); }));
@@ -338,7 +346,9 @@ let cKey = null, cKeyStr = null;
 async function getKey() {
   const k = (S.trip || {}).syncKey; if (!k) throw new Error("אין מפתח בהגדרות");
   if (k !== cKeyStr || !cKey) {
-    const raw = b64u(k);
+    const clean = String(k).replace(/[^A-Za-z0-9_-]/g, "");
+    if (clean.length !== 43) throw new Error(`המפתח לא שלם: ${clean.length} תווים במקום 43`);
+    const raw = b64u(clean);
     if (raw.length !== 32) throw new Error(`המפתח לא שלם (${String(k).replace(/[^A-Za-z0-9_-]/g, "").length} תווים במקום 43)`);
     cKey = await crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["decrypt"]); cKeyStr = k;
   }
