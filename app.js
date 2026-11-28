@@ -328,12 +328,12 @@ function sheetSettings() {
   <button class="btn block">שמירה</button></form>
   <button class="btn ghost block" data-act="sync" style="margin-top:10px">${ic("spark")} בדיקת עדכונים מ-Claude</button>
   <p class="small muted" style="text-align:center">מחובר כ-${esc(S.user.email)}</p><button class="btn ghost block" data-act="logout">${ic("out")} התנתקות</button>`, (sh) => {
-    $("#f", sh).onsubmit = async (e) => { e.preventDefault(); const o = nums(formData(e.target), ["budget", "thbPerIls", "usdRate", "eurRate"]); o.syncKey = (o.syncKey || "").trim(); await setDoc(T(), o, { merge: true }); closeSheet(); toast("נשמר"); lastSync = 0; setTimeout(() => syncFromClaude(true), 600); };
+    $("#f", sh).onsubmit = async (e) => { e.preventDefault(); const o = nums(formData(e.target), ["budget", "thbPerIls", "usdRate", "eurRate"]); o.syncKey = (o.syncKey || "").replace(/[^A-Za-z0-9_-]/g, ""); await setDoc(T(), o, { merge: true }); closeSheet(); toast("נשמר"); lastSync = 0; setTimeout(() => syncFromClaude(true), 600); };
   });
 }
 
 // ----- Claude sync: encrypted updates published to this site (inbox.json + files/*.bin) -----
-const b64u = (x) => { let t = String(x).replace(/\s+/g, "").replace(/-/g, "+").replace(/_/g, "/"); while (t.length % 4) t += "="; return Uint8Array.from(atob(t), (c) => c.charCodeAt(0)); };
+const b64u = (x) => { let t = String(x).replace(/[^A-Za-z0-9+/_=-]/g, "").replace(/=+$/, "").replace(/-/g, "+").replace(/_/g, "/"); while (t.length % 4) t += "="; return Uint8Array.from(atob(t), (c) => c.charCodeAt(0)); };
 let cKey = null, cKeyStr = null;
 async function getKey() {
   const k = (S.trip || {}).syncKey; if (!k) return null;
