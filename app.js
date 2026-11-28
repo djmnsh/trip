@@ -336,12 +336,16 @@ function sheetSettings() {
 const b64u = (x) => { let t = String(x).replace(/[^A-Za-z0-9+/_=-]/g, "").replace(/=+$/, "").replace(/-/g, "+").replace(/_/g, "/"); while (t.length % 4) t += "="; return Uint8Array.from(atob(t), (c) => c.charCodeAt(0)); };
 let cKey = null, cKeyStr = null;
 async function getKey() {
-  const k = (S.trip || {}).syncKey; if (!k) return null;
-  if (k !== cKeyStr) { cKeyStr = k; cKey = await crypto.subtle.importKey("raw", b64u(k), "AES-GCM", false, ["decrypt"]); }
+  const k = (S.trip || {}).syncKey; if (!k) throw new Error("אין מפתח בהגדרות");
+  if (k !== cKeyStr || !cKey) {
+    const raw = b64u(k);
+    if (raw.length !== 32) throw new Error(`המפתח לא שלם (${String(k).replace(/[^A-Za-z0-9_-]/g, "").length} תווים במקום 43)`);
+    cKey = await crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["decrypt"]); cKeyStr = k;
+  }
   return cKey;
 }
 async function decrypt(bytes) {
-  const key = await getKey(); if (!key) throw new Error("no key");
+  const key = await getKey();
   return new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv: bytes.slice(0, 12) }, key, bytes.slice(12)));
 }
 let syncing = false, lastSync = 0;
@@ -372,7 +376,7 @@ async function syncFromClaude(manual) {
       await b.commit(); done.push(payload.summary || "עדכון");
     }
     confetti(); toast("Claude עדכן: " + done.join(" · "));
-  } catch (e) { console.error(e); toast(`עדכון מ-Claude נכשל בשלב: ${stage}. ${String((e && (e.code || e.name || e.message)) || "").slice(0, 80)}`, 8000); }
+  } catch (e) { console.error(e); toast(`עדכון מ-Claude נכשל בשלב: ${stage}. ${String((e && (e.message || e.name)) || "").slice(0, 90)}`, 9000); }
   finally { syncing = false; }
 }
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && S.user) syncFromClaude(); });
