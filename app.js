@@ -333,7 +333,7 @@ function sheetSettings() {
 }
 
 // ----- Claude sync: encrypted updates published to this site (inbox.json + files/*.bin) -----
-const b64u = (x) => Uint8Array.from(atob(String(x).trim().replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
+const b64u = (x) => { let t = String(x).replace(/\s+/g, "").replace(/-/g, "+").replace(/_/g, "/"); while (t.length % 4) t += "="; return Uint8Array.from(atob(t), (c) => c.charCodeAt(0)); };
 let cKey = null, cKeyStr = null;
 async function getKey() {
   const k = (S.trip || {}).syncKey; if (!k) return null;
@@ -350,6 +350,7 @@ async function syncFromClaude(manual) {
   if (!S.trip.syncKey) { if (manual) toast("קודם מדביקים את מפתח הסנכרון בהגדרות"); return; }
   if (!manual && Date.now() - lastSync < 20000) return;
   syncing = true; lastSync = Date.now();
+  let stage = "הורדה";
   try {
     const r = await fetch("inbox.json?t=" + Date.now(), { cache: "no-store" });
     if (!r.ok) { if (manual) toast("אין עדכונים חדשים"); return; }
@@ -358,7 +359,9 @@ async function syncFromClaude(manual) {
     if (!todo.length) { if (manual) toast("הכול מעודכן"); return; }
     const done = [];
     for (const u of todo) {
+      stage = "פענוח (בדקו שהמפתח הודבק במלואו)";
       const payload = JSON.parse(new TextDecoder().decode(await decrypt(b64u(u.data))));
+      stage = "שמירה ב-Firebase";
       const b = writeBatch(db);
       for (const op of payload.ops || []) {
         if (!op || typeof op.path !== "string" || op.path.includes("..")) continue;
@@ -369,7 +372,7 @@ async function syncFromClaude(manual) {
       await b.commit(); done.push(payload.summary || "עדכון");
     }
     confetti(); toast("Claude עדכן: " + done.join(" · "));
-  } catch (e) { console.error(e); toast("לא הצלחתי לקרוא עדכון מ-Claude. בדקו את מפתח הסנכרון בהגדרות."); }
+  } catch (e) { console.error(e); toast(`עדכון מ-Claude נכשל בשלב: ${stage}. ${String((e && (e.code || e.name || e.message)) || "").slice(0, 80)}`); }
   finally { syncing = false; }
 }
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && S.user) syncFromClaude(); });
