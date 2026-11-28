@@ -220,7 +220,8 @@ function ticket(f, compact) {
   return `<div class="ticket"><div class="top"><span class="chip" style="background:var(--pri);color:#fff">${dirN}</span><b class="num">${esc(f.flightNo || "")}</b><span class="small">${dDay(f.date)} ${dShort(f.date)}</span></div>
   <div class="route"><div class="col"><b>${esc(f.from || "—")}</b><span class="small muted num">${esc(f.depTime || "--:--")}</span></div><div class="line">${ic("plane")}</div><div class="col" style="align-items:flex-end"><b>${esc(f.to || "—")}</b><span class="small muted num">${esc(f.arrTime || "--:--")}${f.arrDate && f.arrDate !== f.date ? " (+1)" : ""}</span></div></div>
   <div class="body">${kv.length ? `<div class="kv">${kv.slice(0, compact ? 3 : 6).map(([k, v]) => `<div><small>${k}</small><b>${esc(v)}</b></div>`).join("")}</div>` : ""}
-  <div class="row">${fileBtn(f, "הכרטיס")}<span class="grow"></span><button class="btn ghost sm" data-act="flight-edit:${esc(f.id)}">${ic("edit")} עריכה</button></div></div></div>`;
+  ${f.notes ? `<span class="small muted" style="white-space:pre-line">${esc(f.notes)}</span>` : ""}
+  <div class="row" style="flex-wrap:wrap;gap:8px">${fileBtn(f, "הכרטיס")}<span class="grow"></span><button class="btn ghost sm" data-act="flight-edit:${esc(f.id)}">${ic("edit")} עריכה</button></div></div></div>`;
 }
 
 function vFlights() {
@@ -247,8 +248,9 @@ function stayCard(s, i) {
   <div class="row"><div class="col grow"><span class="tiny muted">${dShort(s.checkIn)} – ${dShort(s.checkOut)} · ${n} לילות</span><b style="font-size:19px">${esc(s.area || s.name)}</b><span class="small muted">${esc(s.name)}${s.breakfast ? " · כולל ארוחת בוקר" : ""}</span></div>
   <button class="x" data-act="stay-edit:${esc(s.id)}" aria-label="עריכה">${ic("edit")}</button></div>
   ${s.address || s.booking ? `<div class="kv">${s.booking ? `<div><small>הזמנה</small><b class="num">${esc(s.booking)}</b></div>` : ""}${s.price ? `<div><small>מחיר</small><b>${ils(toILS(s.price, s.cur))}</b></div>` : ""}${s.phone ? `<div><small>טלפון</small><b class="num">${esc(s.phone)}</b></div>` : ""}</div>${s.address ? `<span class="small muted">${esc(s.address)}</span>` : ""}` : ""}
+  ${s.notes ? `<div class="ai" style="font-weight:500;font-size:14px;white-space:pre-line">${esc(s.notes)}</div>` : ""}
   ${saved.length ? `<div class="row" style="flex-wrap:wrap;gap:6px">${saved.map((p) => `<span class="chip">${ic("star", "ic")}${esc(p.name)}</span>`).join("")}</div>` : ""}
-  <div class="row">${fileBtn(s, "האישור")}<span class="grow"></span>${Array.isArray(s.sugg) && s.sugg.length ? `<button class="btn sm" data-act="sugg:${esc(s.id)}">${ic("star")} ${sg ? "הסתרת" : ""} אטרקציות באזור</button>` : `<button class="btn sm" data-act="claude:sugg:${esc(s.id)}">${ic("spark")} הצעות מ-Claude</button>`}</div>
+  <div class="row" style="flex-wrap:wrap;gap:8px">${fileBtn(s, "האישור")}<span class="grow"></span>${Array.isArray(s.sugg) && s.sugg.length ? `<button class="btn sm" data-act="sugg:${esc(s.id)}">${ic("star")} ${sg ? "הסתרת" : ""} אטרקציות באזור</button>` : `<button class="btn sm" data-act="claude:sugg:${esc(s.id)}">${ic("spark")} הצעות מ-Claude</button>`}</div>
   ${sg ? `<div class="sugg"><span class="tiny muted">הצעות של Claude. מה שמוסיפים ב-+ נכנס למקומות ולמפה.</span>` + sg.map((a, j) => `<div class="s" style="animation-delay:${j * .06}s"><div class="badge" style="background:${CAT[a.cat]?.c || "#B8901C"};width:36px;height:36px;border-radius:12px">${ic(CAT[a.cat]?.i || "star")}</div><div class="col grow"><b>${esc(a.name)}</b><span class="small muted">${esc(a.desc)}${a.km ? ` · ${esc(a.km)} ק״מ` : ""}</span></div>${S.places.some((p) => p.stayId === s.id && p.name === a.name) ? `<span class="chip">נוסף</span>` : `<button class="x" data-act="sugg-add:${esc(s.id)}:${j}" aria-label="הוספה למקומות">${ic("plus")}</button>`}</div>`).join("") + `<button class="link" style="align-self:flex-start" data-act="claude:sugg:${esc(s.id)}">לבקש מ-Claude הצעות נוספות</button></div>` : ""}
   </div></div>`;
 }
@@ -412,7 +414,7 @@ async function openFile(id) {
     const a = document.createElement("a"); a.href = url; a.target = "_blank"; a.rel = "noopener"; a.click();
   } catch { toast("לא הצלחתי לפתוח את הקובץ"); }
 }
-const fileBtn = (x, label) => x.file ? `<button class="btn ghost sm" data-act="efile:${esc(x.file)}">${ic("file")} ${label}</button>` : x.fileId ? `<button class="btn ghost sm" data-act="file:${esc(x.fileId)}">${ic("file")} ${label}</button>` : "";
+const fileBtn = (x, label) => Array.isArray(x.files) && x.files.length ? x.files.filter((f) => f && f.path).map((f) => `<button class="btn ghost sm" data-act="efile:${esc(f.path)}">${ic("file")} ${esc(f.label || label)}</button>`).join("") : x.file ? `<button class="btn ghost sm" data-act="efile:${esc(x.file)}">${ic("file")} ${label}</button>` : x.fileId ? `<button class="btn ghost sm" data-act="file:${esc(x.fileId)}">${ic("file")} ${label}</button>` : "";
 
 function claudeSheet(kind, stayId) {
   const s = stayId ? S.stays.find((x) => x.id === stayId) : null;
