@@ -151,6 +151,10 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--pri)}
 .spin{width:22px;height:22px;border-radius:50%;border:3px solid rgb(184 74 36 / .25);border-top-color:var(--pri);animation:spin .8s linear infinite;flex:none}
 @keyframes spin{to{transform:rotate(360deg)}}
 .danger{color:var(--danger);font-weight:700;min-height:44px}
+.copy{display:flex;gap:8px}
+.copy code{flex:1;background:#fff;border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;font-size:15px;user-select:all;-webkit-user-select:all}
+.copy button{flex:none;border-radius:12px;background:var(--dark);color:#fff;font-weight:700;padding:0 14px;min-height:44px}
+.copy button.ok{background:var(--ok)}
 
 /* map */
 #map{height:calc(100vh - 140px);height:calc(100dvh - 140px);border-radius:0 0 28px 28px;z-index:1}

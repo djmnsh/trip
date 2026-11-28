@@ -1,10 +1,9 @@
-// הטיול שלנו — trip planner (Firebase: Google sign-in, Firestore realtime, Gemini via AI Logic)
+// הטיול שלנו — trip planner (Firebase: Google sign-in, Firestore realtime; Claude sends encrypted updates via inbox.json)
 import { initializeApp } from "https://www.gstatic.com/firebasejs/12.0.0/firebase-app.js";
 import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, onAuthStateChanged, signOut }
   from "https://www.gstatic.com/firebasejs/12.0.0/firebase-auth.js";
-import { initializeFirestore, persistentLocalCache, doc, collection, onSnapshot, setDoc, addDoc, updateDoc, deleteDoc, getDoc, writeBatch }
+import { initializeFirestore, persistentLocalCache, doc, collection, onSnapshot, setDoc, addDoc, updateDoc, deleteDoc, getDoc, writeBatch, arrayUnion }
   from "https://www.gstatic.com/firebasejs/12.0.0/firebase-firestore.js";
-import { getAI, getGenerativeModel, GoogleAIBackend } from "https://www.gstatic.com/firebasejs/12.0.0/firebase-ai.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyAaZntXGJ0C6AaYqywatw0w3m9GsimQXpI",
@@ -15,15 +14,13 @@ const firebaseConfig = {
   appId: "1:230680977281:web:8332220909c652b58e9280"
 };
 const ALLOWED = ["menash1244@gmail.com", "gal.ayalon2@gmail.com"];
-const MODELS = ["gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite"];
-const MAX_FILE = 700 * 1024; // files up to this size are kept in Firestore (free)
+const PROJECT_URL = "https://claude.ai/project/01a1f0a6-e9e4-75eb-955e-39876722554c";
 
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 let db;
 try { db = initializeFirestore(app, { localCache: persistentLocalCache() }); }
 catch { db = initializeFirestore(app, {}); }
-const ai = getAI(app, { backend: new GoogleAIBackend() });
 const T = (p) => doc(db, "trip/main" + (p ? "/" + p : ""));
 const C = (name) => collection(db, "trip/main/" + name);
 
@@ -157,7 +154,7 @@ onAuthStateChanged(auth, async (u) => {
   subscribe();
 });
 function subscribe() {
-  S.unsubs.push(onSnapshot(T(), (s) => { S.trip = s.data() || {}; S.live = !s.metadata.fromCache; render(); }, () => { S.live = false; render(); }));
+  S.unsubs.push(onSnapshot(T(), (s) => { S.trip = s.data() || {}; S.live = !s.metadata.fromCache; render(); if (!s.metadata.fromCache) syncFromClaude(); }, () => { S.live = false; render(); }));
   const sub = (name, key, sort) => S.unsubs.push(onSnapshot(C(name), (s) => { S[key] = s.docs.map((d) => ({ id: d.id, ...d.data() })).sort(sort); render(); }));
   sub("flights", "flights", (a, b) => (a.date || "9").localeCompare(b.date || "9") || (a.depTime || "").localeCompare(b.depTime || ""));
   sub("stays", "stays", (a, b) => (a.checkIn || "9").localeCompare(b.checkIn || "9"));
@@ -197,7 +194,7 @@ function vHome() {
   ${!t.depart ? `<div class="card empty">${illSuit}<h3>מתחילים כאן</h3><p>מגדירים לאן נוסעים, תאריכים ותקציב.</p><button class="btn" data-act="settings">${ic("spark")} הגדרת הטיול</button></div>` : ""}
   ${left != null && left > 0 ? `<div class="card row"><div class="badge" style="background:var(--pri)">${ic("clock")}</div><div class="col grow"><b>${esc(t.dest || "")} · ${dShort(t.depart)} – ${dShort(t.back)}</b><span class="muted small">${esc(t.travelers || "")}</span></div><div class="col" style="align-items:center"><span class="big num" data-count="${left}">${left}</span><span class="tiny muted">ימים</span></div></div>` : ""}
   ${sec("הטיסה", "הבאה", "כל הטיסות", "go:flights")}
-  ${next ? ticket(next, true) : `<div class="card empty">${illPlane}<h3>עוד אין כאן טיסות</h3><button class="btn" data-act="flight-new">${ic("upload")} העלאת כרטיס</button></div>`}
+  ${next ? ticket(next, true) : `<div class="card empty">${illPlane}<h3>עוד אין כאן טיסות</h3><button class="btn" data-act="claude:flight">${ic("upload")} שליחת כרטיס ל-Claude</button></div>`}
   ${sec("כמה זה", "עולה", "לפירוט", "go:budget")}
   <div class="card dark col" style="gap:8px"><span class="small" style="opacity:.8">סך הכול עד עכשיו</span><span class="big">${ils(spent)}</span>
   ${budget ? `<div class="bar" style="background:rgb(255 255 255 / .15)"><i data-w="${pct.toFixed(1)}" style="width:0;background:${spent > budget ? "#FF7B72" : "var(--sun)"}"></i></div><span class="tiny" style="opacity:.75">${ils(paid)} שולם · מתוך תקציב ${ils(budget)}</span>` : ""}
@@ -205,7 +202,7 @@ function vHome() {
   ${sec("המסלול", "שלנו", "לתכנון", "go:route")}
   ${S.stays.length ? `<div class="card col" style="gap:12px">${nowStay ? `<div class="row"><div class="badge" style="background:var(--sea1)">${ic("bed")}</div><div class="col grow"><span class="tiny muted">${nowStay.checkIn <= today() ? "עכשיו ב" : "התחנה הבאה"}</span><b>${esc(nowStay.area || nowStay.name)}</b><span class="small muted">${esc(nowStay.name)} · ${dShort(nowStay.checkIn)}–${dShort(nowStay.checkOut)}</span></div></div>` : ""}
   <div class="row" style="flex-wrap:wrap;gap:6px">${S.stays.map((s) => `<span class="chip">${esc(s.area || s.name)} · ${daysBetween(s.checkIn, s.checkOut)} לילות</span>`).join("")}</div></div>`
-  : `<div class="card empty"><p>עוד אין תחנות במסלול.</p><button class="btn alt" data-act="stay-new">${ic("list")} הוספת מלון</button></div>`}
+  : `<div class="card empty"><p>עוד אין תחנות במסלול.</p><button class="btn alt" data-act="stay-manual">${ic("list")} הוספת מלון</button></div>`}
   </main>`;
 }
 
@@ -215,12 +212,12 @@ function ticket(f, compact) {
   return `<div class="ticket"><div class="top"><span class="chip" style="background:var(--pri);color:#fff">${dirN}</span><b class="num">${esc(f.flightNo || "")}</b><span class="small">${dDay(f.date)} ${dShort(f.date)}</span></div>
   <div class="route"><div class="col"><b>${esc(f.from || "—")}</b><span class="small muted num">${esc(f.depTime || "--:--")}</span></div><div class="line">${ic("plane")}</div><div class="col" style="align-items:flex-end"><b>${esc(f.to || "—")}</b><span class="small muted num">${esc(f.arrTime || "--:--")}${f.arrDate && f.arrDate !== f.date ? " (+1)" : ""}</span></div></div>
   <div class="body">${kv.length ? `<div class="kv">${kv.slice(0, compact ? 3 : 6).map(([k, v]) => `<div><small>${k}</small><b>${esc(v)}</b></div>`).join("")}</div>` : ""}
-  <div class="row">${f.fileId ? `<button class="btn ghost sm" data-act="file:${esc(f.fileId)}">${ic("file")} הכרטיס</button>` : ""}<span class="grow"></span><button class="btn ghost sm" data-act="flight-edit:${esc(f.id)}">${ic("edit")} עריכה</button></div></div></div>`;
+  <div class="row">${fileBtn(f, "הכרטיס")}<span class="grow"></span><button class="btn ghost sm" data-act="flight-edit:${esc(f.id)}">${ic("edit")} עריכה</button></div></div></div>`;
 }
 
 function vFlights() {
   return hero("הכול במקום אחד, גם בלי קליטה", "כרטיסי טיסה") + `<main class="wrap">
-  <button class="card drop" data-act="flight-new" style="border:2px dashed var(--sky1)">${illPlane}<b style="font-size:18px">העלאת כרטיס טיסה</b><span class="muted small">PDF או צילום מסך. הפרטים יימלאו לבד.</span></button>
+  <button class="card drop" data-act="claude:flight" style="border:2px dashed var(--sky1)">${illPlane}<b style="font-size:18px">יש כרטיס טיסה חדש?</b><span class="muted small">שולחים אותו ל-Claude, והוא ממלא כאן את כל הפרטים.</span></button>
   ${S.flights.map((f) => ticket(f)).join("")}
   <button class="btn alt block" data-act="flight-manual">${ic("plus")} הוספה ידנית</button></main>`;
 }
@@ -229,23 +226,22 @@ function vRoute() {
   const t = S.trip || {};
   const nights = S.stays.reduce((a, s) => a + Math.max(0, daysBetween(s.checkIn, s.checkOut) || 0), 0);
   return hero(nights ? `${S.stays.length} תחנות · ${nights} לילות` : "מתכננים את הדרך", "המסלול שלנו") + `<main class="wrap">
-  <button class="card drop" data-act="stay-new">${illSuit}<b style="font-size:18px">העלאת אישור הזמנה ממלון</b><span class="muted small">PDF או צילום. שם, תאריכים, כתובת ומספר הזמנה נטענים לבד.</span></button>
+  <button class="card drop" data-act="claude:stay">${illSuit}<b style="font-size:18px">יש אישור הזמנה ממלון?</b><span class="muted small">שולחים אותו ל-Claude, והוא ממלא שם, תאריכים, כתובת ומספר הזמנה.</span></button>
   <div class="list">${S.stays.map((s, i) => stayCard(s, i)).join("")}</div>
   ${t.back ? `<div class="card row"><div class="badge" style="background:var(--pri)">${ic("plane")}</div><div class="col"><b>טיסה הביתה</b><span class="muted small">${dDay(t.back)}, ${dNice(t.back)}</span></div></div>` : ""}
   <button class="btn alt block" data-act="stay-manual">${ic("plus")} הוספת תחנה ידנית</button></main>`;
 }
 function stayCard(s, i) {
   const n = daysBetween(s.checkIn, s.checkOut) || 0;
-  const sg = S.sugg[s.id];
+  const sg = S.sugg[s.id] && Array.isArray(s.sugg) ? s.sugg : null;
   const saved = S.places.filter((p) => p.stayId === s.id);
   return `<div class="stop"><span class="dot" style="animation-delay:${i * .08}s"></span><div class="card col" style="gap:10px">
   <div class="row"><div class="col grow"><span class="tiny muted">${dShort(s.checkIn)} – ${dShort(s.checkOut)} · ${n} לילות</span><b style="font-size:19px">${esc(s.area || s.name)}</b><span class="small muted">${esc(s.name)}${s.breakfast ? " · כולל ארוחת בוקר" : ""}</span></div>
   <button class="x" data-act="stay-edit:${esc(s.id)}" aria-label="עריכה">${ic("edit")}</button></div>
   ${s.address || s.booking ? `<div class="kv">${s.booking ? `<div><small>הזמנה</small><b class="num">${esc(s.booking)}</b></div>` : ""}${s.price ? `<div><small>מחיר</small><b>${ils(toILS(s.price, s.cur))}</b></div>` : ""}${s.phone ? `<div><small>טלפון</small><b class="num">${esc(s.phone)}</b></div>` : ""}</div>${s.address ? `<span class="small muted">${esc(s.address)}</span>` : ""}` : ""}
   ${saved.length ? `<div class="row" style="flex-wrap:wrap;gap:6px">${saved.map((p) => `<span class="chip">${ic("star", "ic")}${esc(p.name)}</span>`).join("")}</div>` : ""}
-  <div class="row">${s.fileId ? `<button class="btn ghost sm" data-act="file:${esc(s.fileId)}">${ic("file")} האישור</button>` : ""}<span class="grow"></span><button class="btn sm" data-act="sugg:${esc(s.id)}">${ic("spark")} הצע אטרקציות</button></div>
-  ${sg ? `<div class="sugg">${sg === "loading" ? `<div class="ai"><span class="spin"></span>מחפש מקומות מוכרים ליד ${esc(s.area || s.name)}…</div><div class="skel"></div><div class="skel"></div>` : sg.error ? `<div class="ai">${esc(sg.error)}</div>` :
-    `<button class="link" style="align-self:flex-start" data-act="sugg-new:${esc(s.id)}">הצעות חדשות</button>` + sg.map((a, j) => `<div class="s" style="animation-delay:${j * .06}s"><div class="badge" style="background:${CAT[a.cat]?.c || "#B8901C"};width:36px;height:36px;border-radius:12px">${ic(CAT[a.cat]?.i || "star")}</div><div class="col grow"><b>${esc(a.name)}</b><span class="small muted">${esc(a.desc)}${a.km ? ` · ${esc(a.km)} ק״מ` : ""}</span></div>${S.places.some((p) => p.stayId === s.id && p.name === a.name) ? `<span class="chip">נוסף</span>` : `<button class="x" data-act="sugg-add:${esc(s.id)}:${j}" aria-label="הוספה למקומות">${ic("plus")}</button>`}</div>`).join("")}</div>` : ""}
+  <div class="row">${fileBtn(s, "האישור")}<span class="grow"></span>${Array.isArray(s.sugg) && s.sugg.length ? `<button class="btn sm" data-act="sugg:${esc(s.id)}">${ic("star")} ${sg ? "הסתרת" : ""} אטרקציות באזור</button>` : `<button class="btn sm" data-act="claude:sugg:${esc(s.id)}">${ic("spark")} הצעות מ-Claude</button>`}</div>
+  ${sg ? `<div class="sugg"><span class="tiny muted">הצעות של Claude. מה שמוסיפים ב-+ נכנס למקומות ולמפה.</span>` + sg.map((a, j) => `<div class="s" style="animation-delay:${j * .06}s"><div class="badge" style="background:${CAT[a.cat]?.c || "#B8901C"};width:36px;height:36px;border-radius:12px">${ic(CAT[a.cat]?.i || "star")}</div><div class="col grow"><b>${esc(a.name)}</b><span class="small muted">${esc(a.desc)}${a.km ? ` · ${esc(a.km)} ק״מ` : ""}</span></div>${S.places.some((p) => p.stayId === s.id && p.name === a.name) ? `<span class="chip">נוסף</span>` : `<button class="x" data-act="sugg-add:${esc(s.id)}:${j}" aria-label="הוספה למקומות">${ic("plus")}</button>`}</div>`).join("") + `<button class="link" style="align-self:flex-start" data-act="claude:sugg:${esc(s.id)}">לבקש מ-Claude הצעות נוספות</button></div>` : ""}
   </div></div>`;
 }
 
@@ -328,101 +324,95 @@ function sheetSettings() {
   ${fld("land", "תאריך נחיתה ביעד", t.land, "date")}
   <div class="f2">${fld("budget", "תקציב בשקלים", t.budget, "number")}${fld("thbPerIls", "באט לשקל", t.thbPerIls, "number")}</div>
   <div class="f2">${fld("usdRate", "שקל לדולר", t.usdRate, "number")}${fld("eurRate", "שקל לאירו", t.eurRate, "number")}</div>
+  <label>מפתח סנכרון עם Claude<input name="syncKey" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(t.syncKey || "")}" placeholder="מדביקים כאן את המפתח ש-Claude נתן" style="direction:ltr;font-family:ui-monospace,Menlo,monospace;font-size:14px"></label>
   <button class="btn block">שמירה</button></form>
+  <button class="btn ghost block" data-act="sync" style="margin-top:10px">${ic("spark")} בדיקת עדכונים מ-Claude</button>
   <p class="small muted" style="text-align:center">מחובר כ-${esc(S.user.email)}</p><button class="btn ghost block" data-act="logout">${ic("out")} התנתקות</button>`, (sh) => {
-    $("#f", sh).onsubmit = async (e) => { e.preventDefault(); const o = nums(formData(e.target), ["budget", "thbPerIls", "usdRate", "eurRate"]); await setDoc(T(), o, { merge: true }); closeSheet(); toast("נשמר"); };
+    $("#f", sh).onsubmit = async (e) => { e.preventDefault(); const o = nums(formData(e.target), ["budget", "thbPerIls", "usdRate", "eurRate"]); o.syncKey = (o.syncKey || "").trim(); await setDoc(T(), o, { merge: true }); closeSheet(); toast("נשמר"); lastSync = 0; setTimeout(() => syncFromClaude(true), 600); };
   });
 }
 
-// ----- AI -----
-async function fileToB64(file) { return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(",")[1]); r.onerror = rej; r.readAsDataURL(file); }); }
-async function askGemini(parts, fast) {
-  // try the model that worked last time first; quick tasks prefer the lite model
-  let order = fast ? ["gemini-3.5-flash-lite", ...MODELS] : [...MODELS];
-  try { const ok = localStorage.getItem("trip-model" + (fast ? "-fast" : "")); if (ok) order = [ok, ...order]; } catch {}
-  order = [...new Set(order)];
-  let lastErr;
-  window.__aiErr = "";
-  for (const m of order) {
-    try {
-      const model = getGenerativeModel(ai, { model: m, generationConfig: { responseMimeType: "application/json", temperature: 0.2 } });
-      const r = await model.generateContent(parts);
-      const txt = r.response.text().trim().replace(/^```(json)?|```$/g, "");
-      const out = JSON.parse(txt);
-      try { localStorage.setItem("trip-model" + (fast ? "-fast" : ""), m); } catch {}
-      return out;
-    } catch (e) { lastErr = e; console.error("Gemini", m, e); if (/quota|429|exhausted|app.?check|401/i.test(String(e && e.message))) break; }
-  }
-  window.__aiErr = String((lastErr && (lastErr.code || "") + " " + (lastErr.message || lastErr)) || "").slice(0, 300);
-  throw lastErr;
+// ----- Claude sync: encrypted updates published to this site (inbox.json + files/*.bin) -----
+const b64u = (x) => Uint8Array.from(atob(String(x).trim().replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
+let cKey = null, cKeyStr = null;
+async function getKey() {
+  const k = (S.trip || {}).syncKey; if (!k) return null;
+  if (k !== cKeyStr) { cKeyStr = k; cKey = await crypto.subtle.importKey("raw", b64u(k), "AES-GCM", false, ["decrypt"]); }
+  return cKey;
 }
-const errLine = () => window.__aiErr ? `<div class="tiny muted" style="direction:ltr;text-align:left;overflow-wrap:anywhere;margin-top:6px">${esc(window.__aiErr)}</div>` : "";
-async function saveFile(file, b64) {
-  if (file.size > MAX_FILE) return null;
-  const ref = await addDoc(C("files"), { name: file.name, mime: file.type || "application/octet-stream", data: b64, createdAt: Date.now() });
-  return ref.id;
+async function decrypt(bytes) {
+  const key = await getKey(); if (!key) throw new Error("no key");
+  return new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv: bytes.slice(0, 12) }, key, bytes.slice(12)));
+}
+let syncing = false, lastSync = 0;
+async function syncFromClaude(manual) {
+  if (syncing || !S.trip) return;
+  if (!S.trip.syncKey) { if (manual) toast("קודם מדביקים את מפתח הסנכרון בהגדרות"); return; }
+  if (!manual && Date.now() - lastSync < 20000) return;
+  syncing = true; lastSync = Date.now();
+  try {
+    const r = await fetch("inbox.json?t=" + Date.now(), { cache: "no-store" });
+    if (!r.ok) { if (manual) toast("אין עדכונים חדשים"); return; }
+    const inbox = await r.json(), applied = new Set(S.trip.applied || []);
+    const todo = (inbox.updates || []).filter((u) => u && u.id && !applied.has(u.id));
+    if (!todo.length) { if (manual) toast("הכול מעודכן"); return; }
+    const done = [];
+    for (const u of todo) {
+      const payload = JSON.parse(new TextDecoder().decode(await decrypt(b64u(u.data))));
+      const b = writeBatch(db);
+      for (const op of payload.ops || []) {
+        if (!op || typeof op.path !== "string" || op.path.includes("..")) continue;
+        const ref = T(op.path);
+        if (op.op === "delete") b.delete(ref); else b.set(ref, op.data || {}, { merge: op.op === "merge" });
+      }
+      b.set(T(), { applied: arrayUnion(u.id) }, { merge: true });
+      await b.commit(); done.push(payload.summary || "עדכון");
+    }
+    confetti(); toast("Claude עדכן: " + done.join(" · "));
+  } catch (e) { console.error(e); toast("לא הצלחתי לקרוא עדכון מ-Claude. בדקו את מפתח הסנכרון בהגדרות."); }
+  finally { syncing = false; }
+}
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && S.user) syncFromClaude(); });
+const MIME = { pdf: "application/pdf", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp", gif: "image/gif" };
+async function openEncFile(path) {
+  if (!/^files\/[\w.-]+\.bin$/.test(path)) return;
+  openSheet(`${head("הקובץ", "")}<div class="ai"><span class="spin"></span>פותח…</div>`);
+  try {
+    const r = await fetch(path + "?t=" + Date.now()); if (!r.ok) throw new Error("missing");
+    const plain = await decrypt(new Uint8Array(await r.arrayBuffer()));
+    const ext = path.replace(/\.bin$/, "").split(".").pop().toLowerCase(), mime = MIME[ext] || "application/octet-stream";
+    const url = URL.createObjectURL(new Blob([plain], { type: mime }));
+    const view = mime.startsWith("image/") ? `<img src="${url}" alt="הקובץ" style="width:100%;border-radius:16px">` : mime === "application/pdf" ? `<iframe src="${url}" title="הקובץ" style="width:100%;height:70vh;border:0;border-radius:16px;background:#fff"></iframe>` : "";
+    $("#sheet").innerHTML = `<div class="grab"></div>${head("הקובץ", "")}<div class="col" style="gap:12px">${view}<a class="btn block" href="${url}" target="_blank" rel="noopener">פתיחה בחלון מלא</a></div>`;
+  } catch (e) { console.error(e); $("#sheet").innerHTML = `<div class="grab"></div>${head("הקובץ", "")}<div class="ai">לא הצלחתי לפתוח את הקובץ.</div>`; }
 }
 async function openFile(id) {
   try {
     const s = await getDoc(T("files/" + id)); if (!s.exists()) return toast("הקובץ לא נמצא");
-    const { data, mime, name } = s.data();
+    const { data, mime } = s.data();
     const bin = atob(data), arr = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
     const url = URL.createObjectURL(new Blob([arr], { type: mime }));
-    const a = document.createElement("a"); a.href = url; a.target = "_blank"; a.rel = "noopener"; a.download = mime.startsWith("image/") || mime === "application/pdf" ? "" : name; a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 60000);
-  } catch { toast("לא הצלחנו לפתוח את הקובץ"); }
+    const a = document.createElement("a"); a.href = url; a.target = "_blank"; a.rel = "noopener"; a.click();
+  } catch { toast("לא הצלחתי לפתוח את הקובץ"); }
 }
-function uploadSheet(kind) {
-  const isF = kind === "flight";
-  openSheet(`${head(isF ? "העלאת" : "אישור", isF ? "כרטיס טיסה" : "הזמנת מלון")}
-  <label class="drop" style="cursor:pointer">${isF ? illPlane : illSuit}<b>בוחרים קובץ</b><span class="muted small">PDF, צילום מסך או תמונה</span><input id="up" type="file" accept="application/pdf,image/*" hidden></label>
-  <div id="st"></div><button class="btn ghost block" data-act="${isF ? "flight-manual" : "stay-manual"}">מילוי ידני במקום</button>`, (sh) => {
-    $("#up", sh).onchange = async (e) => {
-      const file = e.target.files[0]; if (!file) return;
-      const st = $("#st", sh);
-      st.innerHTML = `<div class="ai"><span class="spin"></span>קורא את ${isF ? "הכרטיס" : "האישור"}… בדרך כלל 10–20 שניות</div>`;
-      try {
-        const b64 = await fileToB64(file);
-        const prompt = isF ? FLIGHT_PROMPT : HOTEL_PROMPT;
-        const out = await askGemini([prompt, { inlineData: { data: b64, mimeType: file.type || "application/pdf" } }]);
-        const fileId = await saveFile(file, b64).catch(() => null);
-        if (isF) {
-          const legs = (out.flights || []).filter((x) => x && (x.flightNo || x.from));
-          if (!legs.length) throw new Error("none");
-          if (legs.length === 1) return flightForm({ ...legs[0], fileId, _new: true });
-          for (const l of legs) await addDoc(C("flights"), { ...clean(l), fileId, createdAt: Date.now() });
-          closeSheet(); confetti(); toast(`נוספו ${legs.length} טיסות`);
-        } else {
-          if (!out.name) throw new Error("none");
-          stayForm({ ...out, fileId, _new: true });
-        }
-      } catch (err) {
-        console.error(err);
-        st.innerHTML = `<div class="ai" style="flex-direction:column;align-items:stretch">לא הצלחתי לקרוא את הקובץ. אפשר לנסות קובץ אחר או למלא ידנית.${errLine()}</div>`;
-      }
-    };
-  });
-}
-const clean = (o) => Object.fromEntries(Object.entries(o).filter(([k, v]) => !k.startsWith("_") && v !== null && v !== undefined && v !== ""));
-const FLIGHT_PROMPT = `You read airline tickets / boarding passes / e-ticket receipts. Extract every flight leg. Return ONLY JSON:
-{"flights":[{"dir":"out|back|other","airline":"","flightNo":"","from":"IATA code","to":"IATA code","date":"YYYY-MM-DD","depTime":"HH:MM","arrDate":"YYYY-MM-DD","arrTime":"HH:MM","terminal":"","gate":"","seat":"","baggage":"e.g. 23kg","booking":"PNR / booking code","passengers":"names comma separated","price":number or null,"cur":"ILS|USD|EUR|THB"}]}
-dir: "out" if it leaves Israel (TLV) toward the destination, "back" if it returns to TLV, otherwise "other". Use empty string when unknown. price is the total paid for this booking only on the first leg.`;
-const HOTEL_PROMPT = `You read hotel booking confirmations. Return ONLY JSON:
-{"name":"hotel name","area":"town or beach, in Hebrew","address":"","checkIn":"YYYY-MM-DD","checkOut":"YYYY-MM-DD","booking":"confirmation number","price":number or null,"cur":"ILS|USD|EUR|THB","paid":true/false,"breakfast":true/false,"room":"room type","guests":"","phone":"","notes":"cancellation policy and other short important notes, in Hebrew","lat":number,"lng":number}
-lat/lng: your best estimate of the hotel location. Use empty string when unknown.`;
+const fileBtn = (x, label) => x.file ? `<button class="btn ghost sm" data-act="efile:${esc(x.file)}">${ic("file")} ${label}</button>` : x.fileId ? `<button class="btn ghost sm" data-act="file:${esc(x.fileId)}">${ic("file")} ${label}</button>` : "";
 
-async function suggest(stayId, fresh) {
-  const s = S.stays.find((x) => x.id === stayId); if (!s) return;
-  if (!fresh && Array.isArray(s.sugg) && s.sugg.length) { S.sugg[stayId] = S.sugg[stayId] && S.sugg[stayId] !== "loading" ? null : s.sugg; render(); return; }
-  S.sugg[stayId] = "loading"; render();
-  try {
-    const prompt = `Suggest the 7 best-known attractions and experiences near this hotel, for a family with a baby (under 1 year old). Hotel: "${s.name}", area: "${s.area || ""}", Thailand${s.lat ? `, coordinates ${s.lat},${s.lng}` : ""}. Prefer places within about 40 km.
-Return ONLY JSON: {"items":[{"name":"name in Hebrew (English name in parentheses)","desc":"one short Hebrew sentence on why go, and baby-friendliness","cat":"attractions|fun|food|shopping","km":number,"lat":number,"lng":number}]}`;
-    const out = await askGemini([prompt], true);
-    S.sugg[stayId] = (out.items || []).slice(0, 8);
-    updateDoc(T("stays/" + stayId), { sugg: S.sugg[stayId], suggAt: Date.now() }).catch(() => {});
-  } catch (e) { console.error(e); S.sugg[stayId] = { error: "לא הצלחתי להביא הצעות כרגע. " + (window.__aiErr || "") }; }
-  render();
+function claudeSheet(kind, stayId) {
+  const s = stayId ? S.stays.find((x) => x.id === stayId) : null;
+  const what = { flight: "כרטיס טיסה", stay: "אישור הזמנה ממלון", sugg: "אטרקציות" }[kind];
+  const prompt = kind === "flight" ? "מצרף כרטיס טיסה. תכניס אותו לאפליקציית הטיול."
+    : kind === "stay" ? "מצרף אישור הזמנה ממלון. תכניס אותו לאפליקציית הטיול."
+    : `תציע לי אטרקציות ליד ${s ? s.name + (s.area ? " (" + s.area + ")" : "") : "המלון"}, ותכניס לאפליקציה את מה שאבחר.`;
+  openSheet(`${head("שולחים ל", "Claude")}<div class="col" style="gap:12px">
+  <div class="card col" style="gap:8px;animation:none"><b>${kind === "sugg" ? "מבקשים מ-Claude הצעות" : "שולחים את " + what + " ל-Claude"}</b>
+  <span class="small muted">1. פותחים את Claude בפרויקט של הטיול.<br>2. ${kind === "sugg" ? "מדביקים את הבקשה." : "מצרפים את הקובץ (PDF או צילום מסך) ומדביקים את הבקשה."}<br>3. Claude מעדכן, ותוך 1–2 דקות זה מופיע כאן, אצל שניכם.</span></div>
+  <div class="copy"><code>${esc(prompt)}</code><button type="button" id="cp">העתקה</button></div>
+  <a class="btn block" href="${PROJECT_URL}" target="_blank" rel="noopener">פתיחת Claude</a>
+  <button class="btn ghost block" data-act="sync">בדיקת עדכונים עכשיו</button>
+  ${kind !== "sugg" ? `<button class="btn ghost block" data-act="${kind === "flight" ? "flight-manual" : "stay-manual"}">או מילוי ידני</button>` : ""}</div>`, (sh) => {
+    const btn = $("#cp", sh), code = btn.previousElementSibling;
+    btn.onclick = () => { const ok = () => { btn.textContent = "הועתק"; btn.classList.add("ok"); }; try { navigator.clipboard.writeText(code.textContent).then(ok, () => {}); } catch {} };
+  });
 }
 
 // ----- forms -----
@@ -442,7 +432,7 @@ function flightForm(f = {}) {
     sh.querySelectorAll("[data-dir]").forEach((b) => (b.onclick = () => { sh.querySelectorAll("[data-dir]").forEach((x) => x.classList.toggle("on", x === b)); sh.querySelector("[name=dir]").value = b.dataset.dir; }));
     $("#f", sh).onsubmit = async (e) => {
       e.preventDefault(); const o = nums(formData(e.target), ["price"]); o.from = (o.from || "").toUpperCase(); o.to = (o.to || "").toUpperCase();
-      if (f.fileId) o.fileId = f.fileId;
+      if (f.fileId) o.fileId = f.fileId; if (f.file) o.file = f.file;
       if (isNew) { await addDoc(C("flights"), { ...o, createdAt: Date.now() }); confetti(); } else await updateDoc(T("flights/" + f.id), o);
       closeSheet(); toast("הטיסה נשמרה");
     };
@@ -462,7 +452,7 @@ function stayForm(s = {}) {
   <button class="btn block">שמירה</button>${!isNew ? `<button type="button" class="danger" data-act="stay-del:${esc(s.id)}">מחיקת התחנה</button>` : ""}</form>`, (sh) => {
     $("#f", sh).onsubmit = async (e) => {
       e.preventDefault(); const o = nums(formData(e.target), ["price", "lat", "lng"]); o.breakfast = !!o.breakfast;
-      if (s.fileId) o.fileId = s.fileId; if (s.paid != null) o.paid = s.paid;
+      if (s.fileId) o.fileId = s.fileId; if (s.file) o.file = s.file; if (s.paid != null) o.paid = s.paid;
       if (isNew) { await addDoc(C("stays"), { ...o, createdAt: Date.now() }); confetti(); } else await updateDoc(T("stays/" + s.id), o);
       closeSheet(); toast("התחנה נשמרה");
     };
@@ -512,11 +502,12 @@ document.addEventListener("click", async (e) => {
     case "go": S.tab = b; render(); break;
     case "settings": sheetSettings(); break;
     case "logout": closeSheet(); signOut(auth); break;
-    case "flight-new": uploadSheet("flight"); break;
+    case "claude": claudeSheet(b, c); break;
+    case "sync": syncFromClaude(true); break;
+    case "efile": openEncFile(b); break;
     case "flight-manual": flightForm({}); break;
     case "flight-edit": flightForm(find("flights")); break;
     case "flight-del": sure("לחיצה נוספת למחיקה", () => deleteDoc(T("flights/" + b))); break;
-    case "stay-new": uploadSheet("stay"); break;
     case "stay-manual": stayForm({}); break;
     case "stay-edit": stayForm(find("stays")); break;
     case "stay-del": sure("לחיצה נוספת למחיקה", () => deleteDoc(T("stays/" + b))); break;
@@ -524,9 +515,8 @@ document.addEventListener("click", async (e) => {
     case "exp-edit": expForm(find("expenses")); break;
     case "exp-del": sure("לחיצה נוספת למחיקה", () => deleteDoc(T("expenses/" + b))); break;
     case "file": openFile(b); break;
-    case "sugg": suggest(b); break;
-    case "sugg-new": suggest(b, true); break;
-    case "sugg-add": { const it = (S.sugg[b] || [])[+c]; if (it) { await addDoc(C("places"), { name: it.name, desc: it.desc || "", cat: it.cat || "attractions", lat: +it.lat || null, lng: +it.lng || null, stayId: b, createdAt: Date.now() }); toast("נוסף למקומות"); } break; }
+    case "sugg": S.sugg[b] = !S.sugg[b]; render(); break;
+    case "sugg-add": { const st = S.stays.find((x) => x.id === b); const it = ((st && st.sugg) || [])[+c]; if (it) { await addDoc(C("places"), { name: it.name, desc: it.desc || "", cat: it.cat || "attractions", lat: +it.lat || null, lng: +it.lng || null, stayId: b, createdAt: Date.now() }); toast("נוסף למקומות"); } break; }
     case "place-new": placeForm(); break;
     case "place-del": await deleteDoc(T("places/" + b)); toast("נמחק"); break;
     case "link-new": linkForm(); break;
