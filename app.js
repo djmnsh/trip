@@ -162,7 +162,7 @@ async function takeHashKey() {
   toast("מפתח הסנכרון נשמר"); lastSync = 0; setTimeout(() => syncFromClaude(true), 800);
 }
 function subscribe() {
-  S.unsubs.push(onSnapshot(T(), (s) => { S.trip = s.data() || {}; S.live = !s.metadata.fromCache; render(); if (!s.metadata.fromCache) syncFromClaude(); }, () => { S.live = false; render(); }));
+  S.unsubs.push(onSnapshot(T(), (s) => { S.trip = s.data() || {}; try { if (S.trip.depart) localStorage.setItem("trip-depart", S.trip.depart); } catch {} S.live = !s.metadata.fromCache; render(); if (!s.metadata.fromCache) syncFromClaude(); }, () => { S.live = false; render(); }));
   const sub = (name, key, sort) => S.unsubs.push(onSnapshot(C(name), (s) => { S[key] = s.docs.map((d) => ({ id: d.id, ...d.data() })).sort(sort); render(); }));
   sub("flights", "flights", (a, b) => (a.date || "9").localeCompare(b.date || "9") || (a.depTime || "").localeCompare(b.depTime || ""));
   sub("stays", "stays", (a, b) => (a.checkIn || "9").localeCompare(b.checkIn || "9"));

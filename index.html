@@ -172,15 +172,54 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--pri)}
 .confetti{position:fixed;inset:0;pointer-events:none;z-index:70}
 .confetti i{position:absolute;top:-10px;width:9px;height:14px;border-radius:2px;animation:fall 1.4s ease-in forwards}
 @keyframes fall{to{transform:translateY(105vh) rotate(540deg);opacity:.6}}
+
+/* splash */
+#splash{position:fixed;inset:0;z-index:100;background:linear-gradient(#E99A63 0%,#F3B67F 38%,#F8D3A6 62%,#FCE8D2 74%);transition:opacity .5s ease;overflow:hidden}
+#splash.out{opacity:0;pointer-events:none}
+#splash svg{position:absolute;inset:0;width:100%;height:100%}
+#splash *{transform-box:fill-box}
+#splash .t{position:absolute;top:calc(14% + env(safe-area-inset-top,0px));right:0;left:0;display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center}
+#splash .t b{font-weight:900;font-size:clamp(52px,16vw,68px);line-height:.95;color:#3A1F14;animation:spT .6s cubic-bezier(.2,.8,.2,1) 1s both}
+#splash .t span{font-weight:700;font-size:17px;color:#5A3322}
+#splash .s0{animation:spF .5s ease .8s both}#splash .s1{animation:spF .5s ease 1.4s both}
+#splash .l1{animation:spUp .9s cubic-bezier(.2,.8,.2,1) both}#splash .l2{animation:spUp .9s cubic-bezier(.2,.8,.2,1) .15s both}#splash .l3{animation:spUp .9s cubic-bezier(.2,.8,.2,1) .3s both}
+#splash .sun{animation:spSun 1.2s cubic-bezier(.2,.8,.2,1) both}
+#splash .boat{animation:spBoat 1.8s cubic-bezier(.2,.8,.2,1) .4s both}
+#splash .bob{animation:bob 2.6s ease-in-out infinite;transform-origin:center}
+#splash .shim{animation:spShim 2s ease-in-out infinite}
+@keyframes spUp{from{transform:translateY(300px)}}
+@keyframes spSun{from{transform:translateY(180px)}}
+@keyframes spBoat{from{transform:translateX(-340px)}}
+@keyframes spT{from{opacity:0;transform:translateY(24px)}}
+@keyframes spF{from{opacity:0}}
+@keyframes spShim{50%{opacity:.4;transform:scaleX(.85)}}
 .leaflet-popup-content{font-family:var(--font);direction:rtl;text-align:right}
 </style>
 </head>
 <body>
+<div id="splash" aria-hidden="true">
+<svg viewBox="0 0 390 844" preserveAspectRatio="xMidYMax slice">
+<circle class="sun" cx="150" cy="560" r="120" fill="#FCE3A8"/>
+<path class="l1" d="M0 640 C10 560 30 520 50 530 C66 540 70 600 74 640 Z M60 640 C70 580 92 560 110 572 C124 582 126 620 128 640 Z M250 640 C256 560 280 530 300 540 C318 550 322 600 324 640 Z" fill="#EDBB98"/>
+<path class="l2" d="M180 640 C182 520 214 470 244 478 C276 486 284 560 286 640 Z M300 640 C304 560 330 520 356 528 C384 536 390 600 390 640 Z" fill="#B97F5E"/>
+<path class="l3" d="M300 640 C296 470 318 360 352 350 C380 342 390 400 390 420 L390 640 Z M-10 640 C-6 560 10 520 34 524 C56 528 62 590 64 640 Z" fill="#4A2A1A"/>
+<rect x="-200" y="638" width="790" height="400" fill="#2F5F6B"/>
+<g class="shim"><rect x="110" y="660" width="80" height="4" rx="2" fill="#FCE3A8"/><rect x="125" y="684" width="50" height="4" rx="2" fill="#FCE3A8" opacity=".8"/><rect x="135" y="708" width="30" height="4" rx="2" fill="#FCE3A8" opacity=".6"/></g>
+<g class="boat"><g class="bob"><path d="M150 650 h70 c8 0 13-6 16-18 l4 0 c-2 14-10 26-24 26 h-62 z" fill="#2A1712"/><path d="M240 632 l-5-14" stroke="#2A1712" stroke-width="3" stroke-linecap="round"/><path d="M150 650 l-12 14" stroke="#2A1712" stroke-width="3" stroke-linecap="round"/></g></g>
+</svg>
+<div class="t"><span class="s0">תאילנד · פברואר 2027</span><b>הטיול שלנו</b><span class="s1" id="splashDays"></span></div>
+</div>
+<script>
+{const sp=document.getElementById("splash");
+try{const d=localStorage.getItem("trip-depart");if(d){const n=Math.round((new Date(d+"T00:00:00")-new Date(new Date().toDateString()))/864e5);if(n>0)document.getElementById("splashDays").textContent="עוד "+n+" ימים";}}catch(e){}
+const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
+setTimeout(()=>sp.classList.add("out"),reduce?300:2600);setTimeout(()=>sp.remove(),reduce?800:3200);}
+</script>
 <div id="root"></div>
 <div id="scrim" class="scrim" hidden></div>
 <div id="sheet" class="sheet" hidden role="dialog" aria-modal="true"></div>
 <div id="toast" class="toast" hidden></div>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script type="module" src="app.js?v=14"></script>
+<script type="module" src="app.js?v=15"></script>
 </body>
 </html>
