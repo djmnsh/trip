@@ -94,7 +94,7 @@ const illCoco = `<svg class="ill" width="80" height="80" viewBox="0 0 80 80" ari
 const illPin = `<svg class="ill" width="70" height="80" viewBox="0 0 70 80" aria-hidden="true"><ellipse cx="35" cy="72" rx="16" ry="5" fill="#E3D2C4"/><path d="M35 70 C22 52 12 42 12 28 a23 23 0 0 1 46 0 c0 14 -10 24 -23 42z" fill="#B84A24"/><circle cx="35" cy="28" r="9" fill="#F7C548"/></svg>`;
 
 // ---------- state ----------
-const S = { user: null, trip: null, flights: [], stays: [], expenses: [], places: [], links: [], tab: "home", placeTab: "stays", routeTab: "stays", attrF: "all", openStay: {}, openAttr: {}, mapF: { flights: true, stays: true, places: true }, live: false, unsubs: [], sugg: {} };
+const S = { user: null, trip: null, flights: [], stays: [], expenses: [], places: [], links: [], tab: "home", placeTab: "stays", routeTab: "stays", attrF: "all", openFlight: {}, openStay: {}, openAttr: {}, mapF: { flights: true, stays: true, places: true }, live: false, unsubs: [], sugg: {} };
 const TABS = [["home", "בית", "home"], ["route", "מסלול", "list"], ["flights", "טיסות", "plane"], ["budget", "תקציב", "wallet"], ["map", "מפה", "map"], ["places", "מקומות", "pin"]];
 try { const t = localStorage.getItem("trip-tab"); if (TABS.some((x) => x[0] === t)) S.tab = t; } catch {}
 
@@ -217,11 +217,13 @@ function vHome() {
 function ticket(f, compact) {
   const dirN = { out: "הלוך", back: "חזור", other: "טיסה" }[f.dir] || "טיסה";
   const kv = [["טרמינל", f.terminal], ["שער", f.gate], ["מושב", f.seat], ["כבודה", f.baggage], ["הזמנה", f.booking], ["חברה", f.airline]].filter((x) => x[1]);
-  return `<div class="ticket"><div class="top"><span class="chip" style="background:var(--pri);color:#fff">${dirN}</span><b class="num">${esc(f.flightNo || "")}</b><span class="small">${dDay(f.date)} ${dShort(f.date)}</span></div>
+  const open = S.openFlight[f.id];
+  return `<div class="ticket"><button data-act="flighto:${esc(f.id)}" style="display:block;width:100%;text-align:start" aria-expanded="${open ? "true" : "false"}"><div class="top"><span class="chip" style="background:var(--pri);color:#fff">${dirN}</span><b class="num">${esc(f.flightNo || "")}</b><span class="small">${dDay(f.date)} ${dShort(f.date)}</span></div>
   <div class="route"><div class="col"><b>${esc(f.from || "—")}</b><span class="small muted num">${esc(f.depTime || "--:--")}</span></div><div class="line">${ic("plane")}</div><div class="col" style="align-items:flex-end"><b>${esc(f.to || "—")}</b><span class="small muted num">${esc(f.arrTime || "--:--")}${f.arrDate && f.arrDate !== f.date ? " (+1)" : ""}</span></div></div>
-  <div class="body">${kv.length ? `<div class="kv">${kv.slice(0, compact ? 3 : 6).map(([k, v]) => `<div><small>${k}</small><b>${esc(v)}</b></div>`).join("")}</div>` : ""}
+  <div style="display:flex;justify-content:center;padding:0 0 10px;color:var(--muted)"><span class="tiny" style="display:flex;align-items:center;gap:4px">${open ? "פחות פרטים" : "עוד פרטים"}<svg class="ic" viewBox="0 0 24 24" style="width:18px;height:18px;transition:transform .25s;transform:rotate(${open ? 180 : 0}deg)" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span></div></button>
+  ${open ? `<div class="body">${kv.length ? `<div class="kv">${kv.map(([k, v]) => `<div><small>${k}</small><b>${esc(v)}</b></div>`).join("")}</div>` : ""}
   ${f.notes ? `<span class="small muted" style="white-space:pre-line">${esc(f.notes)}</span>` : ""}
-  <div class="row" style="flex-wrap:wrap;gap:8px">${fileBtn(f, "הכרטיס")}<span class="grow"></span><button class="btn ghost sm" data-act="flight-edit:${esc(f.id)}">${ic("edit")} עריכה</button></div></div></div>`;
+  <div class="row" style="flex-wrap:wrap;gap:8px">${fileBtn(f, "הכרטיס")}<span class="grow"></span><button class="btn ghost sm" data-act="flight-edit:${esc(f.id)}">${ic("edit")} עריכה</button></div></div>` : ""}</div>`;
 }
 
 function vFlights() {
@@ -567,6 +569,7 @@ document.addEventListener("click", async (e) => {
     case "ptab": S.placeTab = b; render(); break;
     case "rtab": S.routeTab = b; window.scrollTo(0, 0); render(); break;
     case "attrf": S.attrF = b; render(); break;
+    case "flighto": S.openFlight[b] = !S.openFlight[b]; render(); break;
     case "stayo": S.openStay[b] = !S.openStay[b]; render(); break;
     case "attro": S.openAttr[b] = !S.openAttr[b]; render(); break;
     case "want": { const pl = S.places.find((x) => x.id === b); if (pl) await updateDoc(T("places/" + b), { want: !pl.want }); break; }
