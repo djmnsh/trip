@@ -96,7 +96,7 @@ const illPin = `<svg class="ill" width="70" height="80" viewBox="0 0 70 80" aria
 // ---------- state ----------
 const S = { user: null, trip: null, flights: [], stays: [], expenses: [], places: [], links: [], tab: "home", placeTab: "stays", routeTab: "stays", attrF: "all", openFlight: {}, openStay: {}, openAttr: {}, mapF: { flights: true, stays: true, places: true }, live: false, unsubs: [], sugg: {} };
 const TABS = [["home", "בית", "home"], ["route", "מסלול", "list"], ["flights", "טיסות", "plane"], ["budget", "תקציב", "wallet"], ["map", "מפה", "map"], ["places", "מקומות", "pin"]];
-try { const t = localStorage.getItem("trip-tab"); if (TABS.some((x) => x[0] === t)) S.tab = t; } catch {}
+// always open on the home screen
 
 // ---------- money ----------
 function toILS(amount, cur) {
