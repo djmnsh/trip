@@ -226,7 +226,6 @@ function ticket(f, compact) {
 
 function vFlights() {
   return hero("הכול במקום אחד, גם בלי קליטה", "כרטיסי טיסה") + `<main class="wrap">
-  <button class="card drop" data-act="claude:flight" style="border:2px dashed var(--sky1)">${illPlane}<b style="font-size:18px">יש כרטיס טיסה חדש?</b><span class="muted small">שולחים אותו ל-Claude, והוא ממלא כאן את כל הפרטים.</span></button>
   ${S.flights.map((f) => ticket(f)).join("")}
   <button class="btn alt block" data-act="flight-manual">${ic("plus")} הוספה ידנית</button></main>`;
 }
