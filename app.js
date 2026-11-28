@@ -38,7 +38,7 @@ const dDay = (s) => { const d = dParse(s); return d ? `יום ${DAYS[d.getDay()]
 const daysBetween = (a, b) => Math.round((dParse(b) - dParse(a)) / 864e5);
 const uid = () => Math.random().toString(36).slice(2, 10);
 let toastT;
-function toast(msg) { const t = $("#toast"); t.textContent = msg; t.hidden = false; t.style.animation = "none"; t.offsetHeight; t.style.animation = ""; clearTimeout(toastT); toastT = setTimeout(() => (t.hidden = true), 2200); }
+function toast(msg, ms = 2200) { const t = $("#toast"); t.textContent = msg; t.hidden = false; t.style.animation = "none"; t.offsetHeight; t.style.animation = ""; clearTimeout(toastT); toastT = setTimeout(() => (t.hidden = true), ms); }
 function confetti() {
   const box = document.createElement("div"); box.className = "confetti";
   const cols = ["#B84A24", "#F7C548", "#2D6E7E", "#6FA9B3", "#F4B07A"];
@@ -372,7 +372,7 @@ async function syncFromClaude(manual) {
       await b.commit(); done.push(payload.summary || "עדכון");
     }
     confetti(); toast("Claude עדכן: " + done.join(" · "));
-  } catch (e) { console.error(e); toast(`עדכון מ-Claude נכשל בשלב: ${stage}. ${String((e && (e.code || e.name || e.message)) || "").slice(0, 80)}`); }
+  } catch (e) { console.error(e); toast(`עדכון מ-Claude נכשל בשלב: ${stage}. ${String((e && (e.code || e.name || e.message)) || "").slice(0, 80)}`, 8000); }
   finally { syncing = false; }
 }
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && S.user) syncFromClaude(); });
