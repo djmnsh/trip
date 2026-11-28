@@ -234,7 +234,6 @@ function vRoute() {
   const t = S.trip || {};
   const nights = S.stays.reduce((a, s) => a + Math.max(0, daysBetween(s.checkIn, s.checkOut) || 0), 0);
   return hero(nights ? `${S.stays.length} תחנות · ${nights} לילות` : "מתכננים את הדרך", "המסלול שלנו") + `<main class="wrap">
-  <button class="card drop" data-act="claude:stay">${illSuit}<b style="font-size:18px">יש אישור הזמנה ממלון?</b><span class="muted small">שולחים אותו ל-Claude, והוא ממלא שם, תאריכים, כתובת ומספר הזמנה.</span></button>
   <div class="list">${S.stays.map((s, i) => stayCard(s, i)).join("")}</div>
   ${t.back ? `<div class="card row"><div class="badge" style="background:var(--pri)">${ic("plane")}</div><div class="col"><b>טיסה הביתה</b><span class="muted small">${dDay(t.back)}, ${dNice(t.back)}</span></div></div>` : ""}
   <button class="btn alt block" data-act="stay-manual">${ic("plus")} הוספת תחנה ידנית</button></main>`;
