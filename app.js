@@ -203,14 +203,14 @@ function vHome() {
   ${left != null && left > 0 ? `<div class="card row"><div class="badge" style="background:var(--pri)">${ic("clock")}</div><div class="col grow"><b>${esc(t.dest || "")} · ${dShort(t.depart)} – ${dShort(t.back)}</b><span class="muted small">${esc(t.travelers || "")}</span></div><div class="col" style="align-items:center"><span class="big num" data-count="${left}">${left}</span><span class="tiny muted">ימים</span></div></div>` : ""}
   ${sec("הטיסה", "הבאה", "כל הטיסות", "go:flights")}
   ${next ? ticket(next, true) : `<div class="card empty">${illPlane}<h3>עוד אין כאן טיסות</h3><button class="btn" data-act="claude:flight">${ic("upload")} שליחת כרטיס ל-Claude</button></div>`}
-  ${sec("כמה זה", "עולה", "לפירוט", "go:budget")}
-  <div class="card dark col" style="gap:8px"><span class="small" style="opacity:.8">סך הכול עד עכשיו</span><span class="big">${ils(spent)}</span>
-  ${budget ? `<div class="bar" style="background:rgb(255 255 255 / .15)"><i data-w="${pct.toFixed(1)}" style="width:0;background:${spent > budget ? "#FF7B72" : "var(--sun)"}"></i></div><span class="tiny" style="opacity:.75">${ils(paid)} שולם · מתוך תקציב ${ils(budget)}</span>` : ""}
-  <button class="btn light block" data-act="exp-new" style="margin-top:6px">${ic("plus")} הוספת הוצאה</button></div>
   ${sec("המסלול", "שלנו", "לתכנון", "go:route")}
   ${S.stays.length ? `<div class="card col" style="gap:12px">${nowStay ? `<div class="row"><div class="badge" style="background:var(--sea1)">${ic("bed")}</div><div class="col grow"><span class="tiny muted">${nowStay.checkIn <= today() ? "עכשיו ב" : "התחנה הבאה"}</span><b>${esc(nowStay.area || nowStay.name)}</b><span class="small muted">${esc(nowStay.name)} · ${dShort(nowStay.checkIn)}–${dShort(nowStay.checkOut)}</span></div></div>` : ""}
   <div class="row" style="flex-wrap:wrap;gap:6px">${S.stays.map((s) => `<span class="chip">${esc(s.area || s.name)} · ${daysBetween(s.checkIn, s.checkOut)} לילות</span>`).join("")}</div></div>`
   : `<div class="card empty"><p>עוד אין תחנות במסלול.</p><button class="btn alt" data-act="stay-manual">${ic("list")} הוספת מלון</button></div>`}
+  ${sec("כמה זה", "עולה", "לפירוט", "go:budget")}
+  <div class="card dark col" style="gap:8px"><span class="small" style="opacity:.8">סך הכול עד עכשיו</span><span class="big">${ils(spent)}</span>
+  ${budget ? `<div class="bar" style="background:rgb(255 255 255 / .15)"><i data-w="${pct.toFixed(1)}" style="width:0;background:${spent > budget ? "#FF7B72" : "var(--sun)"}"></i></div><span class="tiny" style="opacity:.75">${ils(paid)} שולם · מתוך תקציב ${ils(budget)}</span>` : ""}
+  <button class="btn light block" data-act="exp-new" style="margin-top:6px">${ic("plus")} הוספת הוצאה</button></div>
   </main>`;
 }
 
